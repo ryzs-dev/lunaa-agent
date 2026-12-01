@@ -8,6 +8,7 @@ exports.enqueueTrackingFromAdmin = enqueueTrackingFromAdmin;
 const bullmq_1 = require("bullmq");
 const __1 = __importDefault(require(".."));
 const service_1 = require("../../google/service");
+const tracking_to_chat_1 = require("../../converra/tracking-to-chat");
 const googleSheetService = new service_1.GoogleSheetService();
 const trackingQueue = new bullmq_1.Queue('tracking_queue', {
     connection: __1.default,
@@ -45,9 +46,16 @@ async function enqueueTrackingJobs() {
 async function enqueueTrackingFromAdmin(body) {
     // Normalize to array
     const items = Array.isArray(body) ? body : [body];
+    // Messenger and Instagram orders get their tracking number in the chat they ordered from;
+    // what comes back still goes out by WhatsApp.
+    const valid = items.filter((item) => item.phone && item.tracking);
+    const forWhatsApp = await (0, tracking_to_chat_1.sendTrackingToChats)(valid);
+    if (valid.length > 0 && forWhatsApp.length === 0) {
+        console.log(`📦 All ${valid.length} tracking message(s) went to the customers' chats`);
+        return;
+    }
     // Build jobs
-    const jobs = items
-        .filter((item) => item.phone && item.tracking)
+    const jobs = forWhatsApp
         .map((item) => ({
         name: 'sendTracking',
         data: {

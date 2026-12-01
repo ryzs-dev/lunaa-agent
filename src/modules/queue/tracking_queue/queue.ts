@@ -1,6 +1,7 @@
 import { Queue } from 'bullmq';
 import connection from '..';
 import { GoogleSheetService } from '../../google/service';
+import { sendTrackingToChats } from '../../converra/tracking-to-chat';
 
 const googleSheetService = new GoogleSheetService();
 
@@ -69,9 +70,17 @@ export async function enqueueTrackingFromAdmin(
   // Normalize to array
   const items = Array.isArray(body) ? body : [body];
 
+  // Messenger and Instagram orders get their tracking number in the chat they ordered from;
+  // what comes back still goes out by WhatsApp.
+  const valid = items.filter((item) => item.phone && item.tracking);
+  const forWhatsApp = await sendTrackingToChats(valid);
+  if (valid.length > 0 && forWhatsApp.length === 0) {
+    console.log(`📦 All ${valid.length} tracking message(s) went to the customers' chats`);
+    return;
+  }
+
   // Build jobs
-  const jobs = items
-    .filter((item) => item.phone && item.tracking)
+  const jobs = forWhatsApp
     .map((item) => ({
       name: 'sendTracking',
       data: {

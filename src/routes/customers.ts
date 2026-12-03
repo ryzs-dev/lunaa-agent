@@ -108,6 +108,47 @@ customersRouter.get('/follow-ups', async (req, res) => {
   }
 });
 
+// Spending page: period is "all" or "12m" (last 365 days).
+function spendingSince(period: unknown) {
+  if (period !== '12m') return null;
+  return new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+}
+
+customersRouter.get('/spending', async (req, res) => {
+  try {
+    const { data, error } = await supabase.rpc('get_customer_spending', {
+      since: spendingSince(req.query.period),
+    });
+    if (error) throw error;
+    res.status(200).json(data);
+  } catch (error) {
+    console.error('Error fetching customer spending:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+customersRouter.get('/spending/list', async (req, res) => {
+  const num = (value: unknown, fallback: number | null) => {
+    if (value === undefined || value === '') return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  try {
+    const { data, error } = await supabase.rpc('get_customer_spending_list', {
+      since: spendingSince(req.query.period),
+      min_spent: num(req.query.min, 0),
+      max_spent: num(req.query.max, null),
+      skip: num(req.query.offset, 0),
+      take: num(req.query.limit, 50),
+    });
+    if (error) throw error;
+    res.status(200).json(data);
+  } catch (error) {
+    console.error('Error fetching customer spending list:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 customersRouter.get('/duplicates', async (_req, res) => {
   try {
     const groups = await findDuplicateCustomers();

@@ -17,6 +17,11 @@ const customerService = new CustomerService();
 // GET /api/customers - Get all customers
 customersRouter.get('/', async (req, res) => {
   const { limit, offset, search, sortBy, sortOrder, filter, type, country } = req.query;
+  const rangeNum = (value: unknown) => {
+    if (value === undefined || value === '') return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : undefined;
+  };
 
   if (filter && !['all', 'today', 'week', 'month'].includes(filter as string)) {
     return res.status(400).json({
@@ -46,6 +51,12 @@ customersRouter.get('/', async (req, res) => {
       sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
       filter: filter as 'all' | 'today' | 'week' | 'month' | undefined,
       country: country === 'MY' || country === 'SG' ? country : undefined,
+      range: {
+        minSpent: rangeNum(req.query.minSpent),
+        maxSpent: rangeNum(req.query.maxSpent),
+        minOrders: rangeNum(req.query.minOrders),
+        maxOrders: rangeNum(req.query.maxOrders),
+      },
     });
 
     res.status(200).json({

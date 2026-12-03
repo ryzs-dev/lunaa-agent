@@ -65,6 +65,7 @@ class CustomerService {
             countryFilter: options.country
                 ? (0, country_index_1.countryOrFilter)(countryIndex, options.country)
                 : undefined,
+            range: options.range,
         });
         return {
             customers: (customers !== null && customers !== void 0 ? customers : []).map((customer) => (Object.assign(Object.assign({}, customer), { country: (0, country_index_1.customerCountry)(countryIndex, customer) }))),

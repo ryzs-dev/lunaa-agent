@@ -7,6 +7,7 @@ import { cleanCustomerName } from '../../utils/customerName';
 import { CountryCode, detectCustomerCountry } from '../../utils/country';
 import { countryOrFilter, customerCountry, getCountryIndex } from './country-index';
 import { syncCustomerToConverra } from '../converra/converra-contact-sync';
+import type { CustomerRange } from './database';
 
 const SORTABLE_CUSTOMER_FIELDS = [
   'created_at',
@@ -36,6 +37,7 @@ class CustomerService {
     filter?: 'all' | 'today' | 'week' | 'month';
     type?: 'all' | 'returning' | 'new';
     country?: CountryCode;
+    range?: CustomerRange;
   }) {
     const limit = !options.limit || options.limit > 100 ? 20 : options.limit;
     const offset = options.offset ?? 0;
@@ -86,6 +88,7 @@ class CustomerService {
       countryFilter: options.country
         ? countryOrFilter(countryIndex, options.country)
         : undefined,
+      range: options.range,
     });
 
     return {

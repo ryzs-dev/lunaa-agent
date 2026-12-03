@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const supabase_1 = require("../supabase");
 const customer_search_1 = require("../shared/customer-search");
 class CustomerDatabase {
-    async getAllCustomers({ limit, offset, search, sortBy, sortOrder, filterDate, repeatCustomer, countryFilter, }) {
+    async getAllCustomers({ limit, offset, search, sortBy, sortOrder, filterDate, repeatCustomer, countryFilter, range, }) {
         let query = supabase_1.supabase
             .from('customers')
             .select('*', { count: 'exact' })
@@ -23,6 +23,15 @@ class CustomerDatabase {
         }
         if (countryFilter)
             query = query.or(countryFilter);
+        // Spent and order-count groups, [min, max).
+        if ((range === null || range === void 0 ? void 0 : range.minSpent) != null)
+            query = query.gte('total_amount_spent', range.minSpent);
+        if ((range === null || range === void 0 ? void 0 : range.maxSpent) != null)
+            query = query.lt('total_amount_spent', range.maxSpent);
+        if ((range === null || range === void 0 ? void 0 : range.minOrders) != null)
+            query = query.gte('total_purchase_count', range.minOrders);
+        if ((range === null || range === void 0 ? void 0 : range.maxOrders) != null)
+            query = query.lt('total_purchase_count', range.maxOrders);
         const { data: customers, error, count } = await query;
         if (error)
             throw error;

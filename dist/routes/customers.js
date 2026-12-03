@@ -17,6 +17,12 @@ const customerService = new service_1.default();
 // GET /api/customers - Get all customers
 customersRouter.get('/', async (req, res) => {
     const { limit, offset, search, sortBy, sortOrder, filter, type, country } = req.query;
+    const rangeNum = (value) => {
+        if (value === undefined || value === '')
+            return undefined;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : undefined;
+    };
     if (filter && !['all', 'today', 'week', 'month'].includes(filter)) {
         return res.status(400).json({
             error: 'Invalid filter. Allowed values: all, today, week, month',
@@ -42,6 +48,12 @@ customersRouter.get('/', async (req, res) => {
             sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
             filter: filter,
             country: country === 'MY' || country === 'SG' ? country : undefined,
+            range: {
+                minSpent: rangeNum(req.query.minSpent),
+                maxSpent: rangeNum(req.query.maxSpent),
+                minOrders: rangeNum(req.query.minOrders),
+                maxOrders: rangeNum(req.query.maxOrders),
+            },
         });
         res.status(200).json({
             data: customers,

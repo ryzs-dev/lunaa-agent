@@ -3,6 +3,13 @@ import { supabase } from '../supabase';
 import { customerSearchOrFilter } from '../shared/customer-search';
 import { CustomerInput } from './types';
 
+export type CustomerRange = {
+  minSpent?: number;
+  maxSpent?: number;
+  minOrders?: number;
+  maxOrders?: number;
+};
+
 class CustomerDatabase {
   async getAllCustomers({
     limit,
@@ -13,6 +20,7 @@ class CustomerDatabase {
     filterDate,
     repeatCustomer,
     countryFilter,
+    range,
   }: {
     limit: number;
     offset: number;
@@ -22,6 +30,7 @@ class CustomerDatabase {
     filterDate?: Date;
     repeatCustomer?: 'returning' | 'new';
     countryFilter?: string;
+    range?: CustomerRange;
   }) {
     let query = supabase
       .from('customers')
@@ -44,6 +53,12 @@ class CustomerDatabase {
     }
 
     if (countryFilter) query = query.or(countryFilter);
+
+    // Spent and order-count groups, [min, max).
+    if (range?.minSpent != null) query = query.gte('total_amount_spent', range.minSpent);
+    if (range?.maxSpent != null) query = query.lt('total_amount_spent', range.maxSpent);
+    if (range?.minOrders != null) query = query.gte('total_purchase_count', range.minOrders);
+    if (range?.maxOrders != null) query = query.lt('total_purchase_count', range.maxOrders);
 
     const { data: customers, error, count } = await query;
     if (error) throw error;

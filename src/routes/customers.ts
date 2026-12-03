@@ -140,6 +140,9 @@ customersRouter.get('/spending/list', async (req, res) => {
       max_spent: num(req.query.max, null),
       min_orders: num(req.query.minOrders, 1),
       max_orders: num(req.query.maxOrders, null),
+      search: typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : null,
+      sort_by: ['spent', 'orders', 'last_order'].includes(String(req.query.sortBy)) ? String(req.query.sortBy) : 'spent',
+      sort_dir: req.query.sortDir === 'asc' ? 'asc' : 'desc',
       skip: num(req.query.offset, 0),
       take: num(req.query.limit, 50),
     });

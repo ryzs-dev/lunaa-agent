@@ -138,6 +138,8 @@ customersRouter.get('/spending/list', async (req, res) => {
       since: spendingSince(req.query.period),
       min_spent: num(req.query.min, 0),
       max_spent: num(req.query.max, null),
+      min_orders: num(req.query.minOrders, 1),
+      max_orders: num(req.query.maxOrders, null),
       skip: num(req.query.offset, 0),
       take: num(req.query.limit, 50),
     });

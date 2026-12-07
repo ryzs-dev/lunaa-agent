@@ -111,6 +111,10 @@ class OrderService {
     return this.orderDatabase.bulkDeleteOrders(orderIds);
   }
 
+  async setGroupBuy(orderIds: UUID[], groupBuy: boolean) {
+    return this.orderDatabase.setGroupBuy(orderIds, groupBuy);
+  }
+
   async updateLineItems(orderId: UUID, payload: UpdateLineItemsInput) {
     return this.orderDatabase.updateLineItems(orderId, payload);
   }

@@ -77,6 +77,9 @@ class OrderService {
     async bulkDeleteOrders(orderIds) {
         return this.orderDatabase.bulkDeleteOrders(orderIds);
     }
+    async setGroupBuy(orderIds, groupBuy) {
+        return this.orderDatabase.setGroupBuy(orderIds, groupBuy);
+    }
     async updateLineItems(orderId, payload) {
         return this.orderDatabase.updateLineItems(orderId, payload);
     }

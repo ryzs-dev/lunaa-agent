@@ -178,7 +178,11 @@ class OrderDatabase {
                 }
             }
         }
-        if (source && source !== 'all') {
+        // Group buy is a mark on the order, not a channel: those orders keep their own channel.
+        if (source === 'group_buy') {
+            query = query.eq('is_group_buy', true);
+        }
+        else if (source && source !== 'all') {
             query = query.eq('source', source);
         }
         if (orderType === 'customer' || orderType === 'distributor') {
@@ -398,6 +402,20 @@ class OrderDatabase {
             }
         }
         return deletedOrder;
+    }
+    // Marks orders as group buy (sold through an influencer) or takes the mark off.
+    async setGroupBuy(orderIds, groupBuy) {
+        if (!orderIds.length)
+            return [];
+        const { data, error } = await supabase_1.supabase
+            .from('orders')
+            .update({ is_group_buy: groupBuy })
+            .in('id', orderIds)
+            .is('deleted_at', null)
+            .select('id, order_number, is_group_buy');
+        if (error)
+            throw error;
+        return data !== null && data !== void 0 ? data : [];
     }
     async bulkDeleteOrders(orderIds) {
         if (!orderIds.length)

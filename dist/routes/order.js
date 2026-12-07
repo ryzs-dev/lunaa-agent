@@ -185,6 +185,23 @@ exports.orderRouter.patch('/:id', async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+// POST /api/orders/group-buy { ids, group_buy } - mark orders as group buy, or take the mark off
+exports.orderRouter.post('/group-buy', async (req, res) => {
+    var _a;
+    const { ids, group_buy: groupBuy } = (_a = req.body) !== null && _a !== void 0 ? _a : {};
+    const validIds = Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id));
+    if (!validIds || typeof groupBuy !== 'boolean') {
+        return res.status(400).json({ error: 'ids and group_buy are required' });
+    }
+    try {
+        const orders = await orderService.setGroupBuy(ids, groupBuy);
+        res.json({ success: true, updated: orders.length, orders });
+    }
+    catch (error) {
+        console.error('Error changing group buy:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 // DELETE /api/orders/bulk - Bulk delete orders
 exports.orderRouter.delete('/bulk', async (req, res) => {
     console.log('Bulk delete request body:', req.body);

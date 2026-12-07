@@ -15,6 +15,8 @@ export interface OrderInput {
   remark?: string;
   shipment_description?: string;
   is_distributor?: boolean;
+  // Sold through an influencer's group buy: counted apart from chat sales in the reports.
+  is_group_buy?: boolean;
   created_by_phone?: string;
   // Where it was sold; the database default is WhatsApp.
   source?: OrderChannel;

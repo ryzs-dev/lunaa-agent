@@ -16,6 +16,8 @@ type Counts = {
   wa_sales: number;
   distributor_orders: number;
   distributor_sales: number;
+  group_buy_orders: number;
+  group_buy_sales: number;
   shopee_orders: number;
   lazada_orders: number;
   mp_new: number;
@@ -35,6 +37,8 @@ const KEYS: (keyof Counts)[] = [
   'wa_sales',
   'distributor_orders',
   'distributor_sales',
+  'group_buy_orders',
+  'group_buy_sales',
   'shopee_orders',
   'lazada_orders',
   'mp_new',
@@ -52,6 +56,9 @@ const round = (n: number | null, places = 2) => (n == null ? null : Math.round(n
 // repeat % = repeat message orders ÷ message orders; ROAS = all sales ÷
 // spend; AOV = all sales ÷ all orders. A message order (the wa_ figures) is
 // one sold in chat: WhatsApp, Messenger or Instagram.
+// Group buy orders (sold through an influencer, paid for with a fee that is
+// not ad spend) are in all orders and all sales, but not in the message
+// figures and not in the sales ROAS is worked out from.
 function derive(c: Counts) {
   const marketplace = c.shopee_orders + c.lazada_orders;
   return {
@@ -62,7 +69,7 @@ function derive(c: Counts) {
     mp_repeat_pct: round(div(c.mp_repeat * 100, marketplace)),
     cost_per_conversion: c.ad_spend ? round(div(c.ad_spend, c.wa_new)) : null,
     conversion_rate: round(div(c.wa_new * 100, c.messages)),
-    roas: round(div(c.sales, c.ad_spend)),
+    roas: round(div(c.sales - c.group_buy_sales, c.ad_spend)),
     aov: round(div(c.sales, c.orders)),
   };
 }

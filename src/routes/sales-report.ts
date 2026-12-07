@@ -1,5 +1,5 @@
 import express from 'express';
-import { reportXlsx, salesReport, setTarget } from '../modules/sales-report';
+import { COST_KINDS, Costs, reportXlsx, salesReport, setCosts, setTarget } from '../modules/sales-report';
 import { resolveMonthKey } from '../utils/timezone';
 
 export const salesReportRouter = express.Router();
@@ -41,5 +41,27 @@ salesReportRouter.put('/target', async (req, res) => {
     res.json({ success: true, ...(await salesReport(month)) });
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message ?? 'Could not save the target' });
+  }
+});
+
+// { month: 'YYYY-MM', costs: { shopee_ads?, lazada_ads?, tiktok_ads?, group_buy? } } - a number, or null to clear
+salesReportRouter.put('/costs', async (req, res) => {
+  try {
+    const month = req.body?.month;
+    if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('Pick a month');
+    const given = req.body?.costs;
+    if (!given || typeof given !== 'object') throw new Error('Enter the costs in ringgit');
+    const costs: Partial<Costs> = {};
+    for (const kind of COST_KINDS) {
+      if (!(kind in given)) continue;
+      const raw = given[kind];
+      const amount = raw === null || raw === '' ? null : Number(raw);
+      if (amount != null && (!Number.isFinite(amount) || amount < 0)) throw new Error('Enter the costs in ringgit');
+      costs[kind] = amount;
+    }
+    await setCosts(month, costs);
+    res.json({ success: true, ...(await salesReport(month)) });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message ?? 'Could not save the costs' });
   }
 });

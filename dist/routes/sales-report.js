@@ -51,3 +51,30 @@ exports.salesReportRouter.put('/target', async (req, res) => {
         res.status(400).json({ success: false, message: (_c = error.message) !== null && _c !== void 0 ? _c : 'Could not save the target' });
     }
 });
+// { month: 'YYYY-MM', costs: { shopee_ads?, lazada_ads?, tiktok_ads?, group_buy? } } - a number, or null to clear
+exports.salesReportRouter.put('/costs', async (req, res) => {
+    var _a, _b, _c;
+    try {
+        const month = (_a = req.body) === null || _a === void 0 ? void 0 : _a.month;
+        if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month))
+            throw new Error('Pick a month');
+        const given = (_b = req.body) === null || _b === void 0 ? void 0 : _b.costs;
+        if (!given || typeof given !== 'object')
+            throw new Error('Enter the costs in ringgit');
+        const costs = {};
+        for (const kind of sales_report_1.COST_KINDS) {
+            if (!(kind in given))
+                continue;
+            const raw = given[kind];
+            const amount = raw === null || raw === '' ? null : Number(raw);
+            if (amount != null && (!Number.isFinite(amount) || amount < 0))
+                throw new Error('Enter the costs in ringgit');
+            costs[kind] = amount;
+        }
+        await (0, sales_report_1.setCosts)(month, costs);
+        res.json(Object.assign({ success: true }, (await (0, sales_report_1.salesReport)(month))));
+    }
+    catch (error) {
+        res.status(400).json({ success: false, message: (_c = error.message) !== null && _c !== void 0 ? _c : 'Could not save the costs' });
+    }
+});

@@ -33,10 +33,14 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.COST_KINDS = void 0;
 exports.addressKey = addressKey;
 exports.marketplaceCounts = marketplaceCounts;
 exports.getTarget = getTarget;
 exports.setTarget = setTarget;
+exports.getCosts = getCosts;
+exports.setCosts = setCosts;
+exports.monthRoas = monthRoas;
 exports.salesReport = salesReport;
 exports.reportXlsx = reportXlsx;
 const XLSX = __importStar(require("xlsx"));
@@ -164,6 +168,46 @@ async function setTarget(month, target) {
     if (error)
         throw error;
 }
+// Costs staff enter themselves for the month. Meta ad spend comes from Meta and is not one.
+exports.COST_KINDS = ['shopee_ads', 'lazada_ads', 'tiktok_ads', 'group_buy'];
+async function getCosts(month) {
+    const { data, error } = await supabase_1.supabase.from('sales_costs').select('kind, amount').eq('month', `${month}-01`);
+    if (error)
+        throw error;
+    const costs = Object.fromEntries(exports.COST_KINDS.map((kind) => [kind, null]));
+    for (const row of data !== null && data !== void 0 ? data : []) {
+        if (exports.COST_KINDS.includes(row.kind))
+            costs[row.kind] = Number(row.amount);
+    }
+    return costs;
+}
+// Only the kinds given are changed; null clears one.
+async function setCosts(month, costs) {
+    const day = `${month}-01`;
+    const kinds = exports.COST_KINDS.filter((kind) => kind in costs);
+    const cleared = kinds.filter((kind) => costs[kind] == null);
+    const entered = kinds.filter((kind) => costs[kind] != null);
+    if (cleared.length) {
+        const { error } = await supabase_1.supabase.from('sales_costs').delete().eq('month', day).in('kind', cleared);
+        if (error)
+            throw error;
+    }
+    if (entered.length) {
+        const { error } = await supabase_1.supabase
+            .from('sales_costs')
+            .upsert(entered.map((kind) => ({ month: day, kind, amount: costs[kind], updated_at: new Date().toISOString() })));
+        if (error)
+            throw error;
+    }
+}
+// The month's ROAS: all sales ÷ everything spent (Meta ads and the costs entered). Group buy
+// sales count only once their cost has been entered; until then they are left out, so sales
+// never stand against a cost that is missing.
+function monthRoas(totals, costs) {
+    const spend = totals.ad_spend + exports.COST_KINDS.reduce((sum, kind) => { var _a; return sum + ((_a = costs[kind]) !== null && _a !== void 0 ? _a : 0); }, 0);
+    const sales = totals.sales - (costs.group_buy == null ? totals.group_buy_sales : 0);
+    return { total_spend: round(spend), roas: round(div(sales, spend)) };
+}
 // Comments on the main ad account's ads per day, from the synced ad numbers.
 async function adComments(accountId, first, last) {
     var _a, _b;
@@ -194,9 +238,10 @@ async function salesReport(month) {
     if (first > today)
         throw new Error('That month hasn’t started yet');
     const until = last < today ? last : today;
-    const [{ data, error }, target, ads, marketplace] = await Promise.all([
+    const [{ data, error }, target, costs, ads, marketplace] = await Promise.all([
         supabase_1.supabase.rpc('get_sales_report', { first_day: first, last_day: until }),
         getTarget(month),
+        getCosts(month),
         (0, settings_1.getRow)().catch(() => null),
         marketplaceOrders(until),
     ]);
@@ -220,7 +265,8 @@ async function salesReport(month) {
         sum[k] = days.reduce((n, d) => n + d[k], 0);
     sum.ad_spend = round(sum.ad_spend);
     sum.sales = round(sum.sales);
-    const totals = derive(sum);
+    const whole = monthRoas(sum, costs);
+    const totals = Object.assign(Object.assign({}, derive(sum)), { roas: whole.roas });
     // What's left to reach the target, and per remaining day (today counts).
     const daysLeft = last < today ? 0 : daysInMonth - Number(today.slice(8)) + 1;
     const toPickUp = target == null ? null : Math.max(0, round(target - totals.sales));
@@ -232,6 +278,8 @@ async function salesReport(month) {
             ? { id: ads.ad_account_id, name: ads.account_name, currency: ads.currency }
             : null,
         target,
+        costs,
+        total_spend: whole.total_spend,
         to_pick_up: toPickUp,
         days_left: daysLeft,
         sales_per_day_needed: toPickUp != null && daysLeft ? round(toPickUp / daysLeft) : null,
@@ -251,6 +299,8 @@ const COLUMNS = [
     { label: 'LZD', value: (r) => r.lazada_orders },
     { label: 'Shopee/LZD New Order', value: (r) => r.mp_new },
     { label: 'Shopee/LZD Repeat Order', value: (r) => r.mp_repeat },
+    { label: 'Group Buy Order', value: (r) => r.group_buy_orders },
+    { label: 'Group Buy Sales (RM)', value: (r) => r.group_buy_sales },
     { label: 'TOTAL ORDER', value: (r) => r.orders },
     { label: 'Repeat Order %', value: (r) => (r.repeat_pct == null ? null : r.repeat_pct / 100) },
     { label: 'Cost / Conversion (RM)', value: (r) => r.cost_per_conversion },
@@ -269,6 +319,7 @@ const COUNT = new Set([
     'LZD',
     'Shopee/LZD New Order',
     'Shopee/LZD Repeat Order',
+    'Group Buy Order',
     'TOTAL ORDER',
 ]);
 // One sheet laid out like hers: the summary block on top, then a row a day.
@@ -280,11 +331,14 @@ function reportXlsx(r) {
         ['Lunaa Sales Report', r.month],
         [],
         ['Total Sales (RM)', t.sales, '', 'Target Sales (RM)', r.target],
-        ['Total Ad Spent (RM)', t.ad_spend, '', 'Sales to pick up (RM)', r.to_pick_up],
+        ['Total Ad Spent (RM)', r.total_spend, '', 'Sales to pick up (RM)', r.to_pick_up],
         ['ROAS', t.roas, '', 'Sales / day needed (RM)', r.sales_per_day_needed],
         ['Repeat Order', pct(t.repeat_pct), '', 'Closing Rate', pct(t.conversion_rate)],
         ['AOV (RM)', t.aov, '', 'Shopee/LZD Repeat', pct(t.mp_repeat_pct)],
         ['Total Orders', t.orders, '', 'Ad account', (_b = (_a = r.ad_account) === null || _a === void 0 ? void 0 : _a.name) !== null && _b !== void 0 ? _b : 'Not connected'],
+        ['Meta Ads (RM)', t.ad_spend, '', 'Shopee Ads (RM)', r.costs.shopee_ads],
+        ['Lazada Ads (RM)', r.costs.lazada_ads, '', 'TikTok Ads (RM)', r.costs.tiktok_ads],
+        ['Group Buy Cost (RM)', r.costs.group_buy, '', 'Group Buy Sales (RM)', t.group_buy_sales],
         [],
     ];
     const headerRow = top.length;

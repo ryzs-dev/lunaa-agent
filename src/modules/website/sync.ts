@@ -9,6 +9,7 @@ import { supabase } from '../supabase';
 import CustomerService from '../customer/service';
 import { GoogleSheetService } from '../google/service';
 import { shipmentDescriptionFor } from '../orders/database';
+import { generateOrderNumber } from '../orders/order-number';
 import { normalizePhoneNumber } from '../shared/phone';
 import {
   CANCELLED_STATUSES,
@@ -270,7 +271,11 @@ async function importOrder(
     .select('id')
     .single();
   if (error?.code === '23505' && /order_number/.test(error.message ?? '')) {
-    ({ data: created, error } = await supabase.from('orders').insert(fields).select('id').single());
+    ({ data: created, error } = await supabase
+      .from('orders')
+      .insert({ ...fields, order_number: await generateOrderNumber() })
+      .select('id')
+      .single());
   }
   if (error) throw error;
 

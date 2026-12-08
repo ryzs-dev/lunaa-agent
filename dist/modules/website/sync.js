@@ -21,6 +21,7 @@ const supabase_1 = require("../supabase");
 const service_1 = __importDefault(require("../customer/service"));
 const service_2 = require("../google/service");
 const database_1 = require("../orders/database");
+const order_number_1 = require("../orders/order-number");
 const phone_1 = require("../shared/phone");
 const newpages_1 = require("./newpages");
 const products_1 = require("./products");
@@ -241,7 +242,11 @@ async function importOrder(order, productIds, productsById) {
         .select('id')
         .single();
     if ((error === null || error === void 0 ? void 0 : error.code) === '23505' && /order_number/.test((_f = error.message) !== null && _f !== void 0 ? _f : '')) {
-        ({ data: created, error } = await supabase_1.supabase.from('orders').insert(fields).select('id').single());
+        ({ data: created, error } = await supabase_1.supabase
+            .from('orders')
+            .insert(Object.assign(Object.assign({}, fields), { order_number: await (0, order_number_1.generateOrderNumber)() }))
+            .select('id')
+            .single());
     }
     if (error)
         throw error;

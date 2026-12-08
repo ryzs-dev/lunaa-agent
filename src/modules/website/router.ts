@@ -119,7 +119,7 @@ websiteRouter.get('/connect', (req, res) => {
 });
 
 // GET /callback?token=<encrypted> - NEWPAGES sends the person back here after they approve.
-websiteRouter.get(['/callback', '/callback/*'], async (req, res) => {
+websiteRouter.get(/^\/callback(?:\/.*)?$/, async (req, res) => {
   const origin = returnOrigin(req);
   const back = (params: Record<string, string>) => {
     if (!origin) return res.status(200).send(params.error ?? 'Website connected. You can close this tab.');

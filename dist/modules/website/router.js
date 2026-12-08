@@ -96,7 +96,7 @@ exports.websiteRouter.get('/connect', (req, res) => {
 </body></html>`);
 });
 // GET /callback?token=<encrypted> - NEWPAGES sends the person back here after they approve.
-exports.websiteRouter.get(['/callback', '/callback/*'], async (req, res) => {
+exports.websiteRouter.get(/^\/callback(?:\/.*)?$/, async (req, res) => {
     const origin = returnOrigin(req);
     const back = (params) => {
         var _a;

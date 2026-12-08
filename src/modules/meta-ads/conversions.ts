@@ -94,7 +94,8 @@ export async function sendPendingConversions() {
   const sent = new Set((done ?? []).map((d) => d.order_id));
 
   const pending = (orders ?? []).filter(
-    (o: any) => !sent.has(o.id) && !o.is_distributor && !isMarketplaceOrder(o.source)
+    (o: any) =>
+      !sent.has(o.id) && !o.is_distributor && !isMarketplaceOrder(o.source) && o.source !== 'website'
   );
 
   let sentCount = 0;

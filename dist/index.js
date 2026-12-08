@@ -44,6 +44,7 @@ const converra_command_router_1 = require("./modules/converra/converra-command.r
 const converra_status_router_1 = require("./modules/converra/converra-status.router");
 const router_1 = require("./modules/marketplace/router");
 const survey_1 = __importDefault(require("./routes/survey"));
+const router_2 = require("./modules/website/router");
 dotenv_1.default.config({ path: path_1.default.resolve(__dirname, '../.env.local') });
 const app = (0, express_1.default)();
 const port = Number(process.env.PORT) || 3001;
@@ -84,6 +85,7 @@ app.use('/api/converra/events', converra_event_router_1.converraEventRouter);
 app.use('/api/converra/commands', converra_command_router_1.converraCommandRouter);
 app.use('/api/converra', converra_status_router_1.converraStatusRouter);
 app.use('/api/survey', survey_1.default);
+app.use('/api/website', router_2.websiteRouter);
 app.get('/health', (req, res) => {
     res.json({
         status: 'ok',
@@ -108,3 +110,4 @@ server.listen(port, '0.0.0.0', () => {
 (0, scheduler_1.startAutopilotScheduler)();
 (0, scheduler_2.startMetaAdsScheduler)();
 (0, router_1.startMarketplaceSync)();
+(0, router_2.startWebsiteSync)();

@@ -94,7 +94,7 @@ async function sendPendingConversions() {
     if (doneError)
         throw doneError;
     const sent = new Set((done !== null && done !== void 0 ? done : []).map((d) => d.order_id));
-    const pending = (orders !== null && orders !== void 0 ? orders : []).filter((o) => !sent.has(o.id) && !o.is_distributor && !(0, channels_1.isMarketplaceOrder)(o.source));
+    const pending = (orders !== null && orders !== void 0 ? orders : []).filter((o) => !sent.has(o.id) && !o.is_distributor && !(0, channels_1.isMarketplaceOrder)(o.source) && o.source !== 'website');
     let sentCount = 0;
     let failedCount = 0;
     for (let i = 0; i < pending.length; i += BATCH) {

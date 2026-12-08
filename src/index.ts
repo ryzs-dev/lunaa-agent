@@ -40,6 +40,7 @@ import { converraCommandRouter } from './modules/converra/converra-command.route
 import { converraStatusRouter } from './modules/converra/converra-status.router';
 import { marketplaceRouter, startMarketplaceSync } from './modules/marketplace/router';
 import surveyRouter from './routes/survey';
+import { startWebsiteSync, websiteRouter } from './modules/website/router';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
 
@@ -85,6 +86,7 @@ app.use('/api/converra/events', converraEventRouter);
 app.use('/api/converra/commands', converraCommandRouter);
 app.use('/api/converra', converraStatusRouter);
 app.use('/api/survey', surveyRouter);
+app.use('/api/website', websiteRouter);
 
 app.get('/health', (req, res) => {
   res.json({
@@ -118,3 +120,4 @@ startAutopilotScheduler();
 startMetaAdsScheduler();
 
 startMarketplaceSync();
+startWebsiteSync();

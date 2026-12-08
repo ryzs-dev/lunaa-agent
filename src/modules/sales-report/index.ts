@@ -20,6 +20,8 @@ type Counts = {
   group_buy_sales: number;
   shopee_orders: number;
   lazada_orders: number;
+  website_orders: number;
+  website_sales: number;
   mp_new: number;
   mp_repeat: number;
   mp_sales: number;
@@ -41,6 +43,8 @@ const KEYS: (keyof Counts)[] = [
   'group_buy_sales',
   'shopee_orders',
   'lazada_orders',
+  'website_orders',
+  'website_sales',
   'mp_new',
   'mp_repeat',
   'mp_sales',
@@ -301,6 +305,8 @@ const COLUMNS: { label: string; value: (r: ReturnType<typeof derive>) => number 
   { label: 'LZD', value: (r) => r.lazada_orders },
   { label: 'Shopee/LZD New Order', value: (r) => r.mp_new },
   { label: 'Shopee/LZD Repeat Order', value: (r) => r.mp_repeat },
+  { label: 'Website Order', value: (r) => r.website_orders },
+  { label: 'Website Sales (RM)', value: (r) => r.website_sales },
   { label: 'Group Buy Order', value: (r) => r.group_buy_orders },
   { label: 'Group Buy Sales (RM)', value: (r) => r.group_buy_sales },
   { label: 'TOTAL ORDER', value: (r) => r.orders },
@@ -321,6 +327,7 @@ const COUNT = new Set([
   'LZD',
   'Shopee/LZD New Order',
   'Shopee/LZD Repeat Order',
+  'Website Order',
   'Group Buy Order',
   'TOTAL ORDER',
 ]);

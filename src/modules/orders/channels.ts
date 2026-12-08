@@ -1,9 +1,10 @@
 // Where an order was sold. WhatsApp, Messenger and Instagram are our own chat
 // sales: they have a customer record and ship through Parcel Daily. Shopee and
-// Lazada orders ship through the marketplace.
+// Lazada orders ship through the marketplace. Website orders come from lunaawomencare.com and
+// ship like chat orders.
 export const CHAT_CHANNELS = ['whatsapp', 'messenger', 'instagram'] as const;
 export const MARKETPLACE_CHANNELS = ['shopee', 'lazada'] as const;
-export const ORDER_CHANNELS = [...CHAT_CHANNELS, ...MARKETPLACE_CHANNELS] as const;
+export const ORDER_CHANNELS = [...CHAT_CHANNELS, ...MARKETPLACE_CHANNELS, 'website'] as const;
 
 export type OrderChannel = (typeof ORDER_CHANNELS)[number];
 
@@ -13,6 +14,7 @@ export const CHANNEL_LABEL: Record<OrderChannel, string> = {
   instagram: 'Instagram',
   shopee: 'Shopee',
   lazada: 'Lazada',
+  website: 'Website',
 };
 
 // Orders saved before channels existed, or with an unknown one, count as WhatsApp.

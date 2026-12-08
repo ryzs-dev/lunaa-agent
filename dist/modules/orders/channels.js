@@ -6,16 +6,18 @@ exports.isMarketplaceOrder = isMarketplaceOrder;
 exports.channelLabel = channelLabel;
 // Where an order was sold. WhatsApp, Messenger and Instagram are our own chat
 // sales: they have a customer record and ship through Parcel Daily. Shopee and
-// Lazada orders ship through the marketplace.
+// Lazada orders ship through the marketplace. Website orders come from lunaawomencare.com and
+// ship like chat orders.
 exports.CHAT_CHANNELS = ['whatsapp', 'messenger', 'instagram'];
 exports.MARKETPLACE_CHANNELS = ['shopee', 'lazada'];
-exports.ORDER_CHANNELS = [...exports.CHAT_CHANNELS, ...exports.MARKETPLACE_CHANNELS];
+exports.ORDER_CHANNELS = [...exports.CHAT_CHANNELS, ...exports.MARKETPLACE_CHANNELS, 'website'];
 exports.CHANNEL_LABEL = {
     whatsapp: 'WhatsApp',
     messenger: 'Messenger',
     instagram: 'Instagram',
     shopee: 'Shopee',
     lazada: 'Lazada',
+    website: 'Website',
 };
 // Orders saved before channels existed, or with an unknown one, count as WhatsApp.
 function orderChannel(source) {

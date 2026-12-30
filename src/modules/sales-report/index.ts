@@ -323,8 +323,6 @@ const COLUMNS: { label: string; value: (r: ReturnType<typeof derive>) => number 
   { label: 'Sales Amount', value: (r) => r.sales },
   { label: 'ROAS', value: (r) => r.roas },
   { label: 'AOV', value: (r) => r.aov },
-  { label: 'CleanMe Order (separate)', value: (r) => r.cleanme_orders },
-  { label: 'CleanMe Sales (RM, separate)', value: (r) => r.cleanme_sales },
 ];
 const PERCENT = new Set(['Repeat Order %', 'Conversion Rate']);
 const COUNT = new Set([
@@ -339,10 +337,30 @@ const COUNT = new Set([
   'Website Order',
   'Group Buy Order',
   'TOTAL ORDER',
-  'CleanMe Order (separate)',
 ]);
 
-// One sheet laid out like hers: the summary block on top, then a row a day.
+// CleanMe's own sheet: a row a day, in none of Lunaa's figures.
+function cleanmeSheet(r: Report) {
+  const line = (label: string, c: Counts) => [label, c.cleanme_orders, c.cleanme_sales, round(div(c.cleanme_sales, c.cleanme_orders))];
+  const rows: (string | number | null)[][] = [
+    ['CleanMe Sales Report', r.month],
+    [],
+    ['Date', 'Orders', 'Sales (RM)', 'AOV (RM)'],
+    ...r.days.map((d) => line(d.date, d)),
+    line('Total', r.totals),
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  for (let row = 3; row < rows.length; row++) {
+    for (const col of [2, 3]) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: col })];
+      if (cell && typeof cell.v === 'number') cell.z = '#,##0.00';
+    }
+  }
+  sheet['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
+  return sheet;
+}
+
+// Lunaa's sheet laid out like hers: the summary block on top, then a row a day. CleanMe has its own sheet.
 export function reportXlsx(r: Report) {
   const t = r.totals;
   const pct = (n: number | null) => (n == null ? null : n / 100);
@@ -397,5 +415,6 @@ export function reportXlsx(r: Report) {
   const [y, m] = r.month.split('-').map(Number);
   const name = new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) + String(y).slice(2);
   XLSX.utils.book_append_sheet(book, sheet, name);
+  XLSX.utils.book_append_sheet(book, cleanmeSheet(r), 'CleanMe');
   return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }

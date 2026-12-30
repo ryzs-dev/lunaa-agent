@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const tracking_delivery_1 = require("../converra/tracking-delivery");
 const bullmq_1 = require("bullmq");
 const _1 = __importDefault(require("."));
 const service_1 = __importDefault(require("../customer/service"));
@@ -143,10 +144,13 @@ worker.on('failed', (job, err) => {
 });
 const trackingWorker = new bullmq_1.Worker('tracking_update_queue', async (job) => {
     console.log('Job data:', job.data);
-    const { orderTrackingId, status, last_message_sent_at } = job.data;
+    const { orderTrackingId, status, last_message_sent_at, message_id, error_code, error } = job.data;
     await orderTrackingService.updateTrackingEntry(orderTrackingId, {
         message_status: status,
         last_message_sent_at,
+        message_channel: 'whatsapp',
+        message_id: message_id !== null && message_id !== void 0 ? message_id : null,
+        message_error: status === 'failed' ? (0, tracking_delivery_1.trackingFailure)('whatsapp', error_code, error) : null,
     });
     console.log(`CRM updated order_tracking ${orderTrackingId} with status ${status}`);
 }, { connection: _1.default });

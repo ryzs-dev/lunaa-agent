@@ -1,3 +1,4 @@
+import { trackingFailure } from '../converra/tracking-delivery';
 import { Worker } from 'bullmq';
 import connection from '.';
 import CustomerService from '../customer/service';
@@ -206,11 +207,14 @@ const trackingWorker = new Worker(
   async (job) => {
     console.log('Job data:', job.data);
 
-    const { orderTrackingId, status, last_message_sent_at } = job.data;
+    const { orderTrackingId, status, last_message_sent_at, message_id, error_code, error } = job.data;
 
     await orderTrackingService.updateTrackingEntry(orderTrackingId, {
       message_status: status,
       last_message_sent_at,
+      message_channel: 'whatsapp',
+      message_id: message_id ?? null,
+      message_error: status === 'failed' ? trackingFailure('whatsapp', error_code, error) : null,
     });
 
     console.log(

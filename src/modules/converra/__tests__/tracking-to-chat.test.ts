@@ -1,7 +1,7 @@
 jest.mock('../../supabase', () => ({ supabase: {} }));
 jest.mock('../converra-connection', () => ({ getConverraConfig: jest.fn() }));
 
-import { chatSaleId, trackingChatText } from '../tracking-to-chat';
+import { chatSaleId, chatTarget, trackingChatText } from '../tracking-to-chat';
 import { courierName, trackingUrl } from '../../order_tracking/courier-links';
 
 describe('chatSaleId', () => {
@@ -18,6 +18,23 @@ describe('chatSaleId', () => {
     expect(chatSaleId({ source: 'messenger', external_ref: null })).toBeNull();
     expect(chatSaleId({ source: 'messenger', external_ref: 'converra:' })).toBeNull();
     expect(chatSaleId(null)).toBeNull();
+  });
+});
+
+describe('chatTarget', () => {
+  const phone = '+60 14-234 5678';
+  it('uses the sale when there is one', () => {
+    expect(chatTarget({ source: 'messenger', external_ref: 'converra:abc' }, phone)).toEqual({ sale_id: 'abc' });
+  });
+  it('looks for the chat by phone when staff typed the order on the WhatsApp line', () => {
+    expect(chatTarget({ source: 'whatsapp', external_ref: null }, phone)).toEqual({ chat_phone: '60142345678' });
+  });
+  it('keeps WhatsApp-chat, shop and website orders on WhatsApp', () => {
+    expect(chatTarget({ source: 'whatsapp', external_ref: 'converra:abc' }, phone)).toBeNull();
+    expect(chatTarget({ source: 'website', external_ref: null }, phone)).toBeNull();
+    expect(chatTarget({ source: 'shopee', external_ref: null }, phone)).toBeNull();
+    expect(chatTarget({ source: 'whatsapp', external_ref: null }, '')).toBeNull();
+    expect(chatTarget(null, phone)).toBeNull();
   });
 });
 

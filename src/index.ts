@@ -21,6 +21,7 @@ import { autopilotRouter } from './routes/autopilot';
 import { receiptRouter } from './routes/receipts';
 import { shippingRouter } from './routes/shipping';
 import { startAutopilotScheduler } from './modules/autopilot/scheduler';
+import { startTrackingDeliveryCheck } from './modules/converra/tracking-delivery';
 import { staffPhonesRouter } from './routes/staff-phones';
 import { startMetaAdsScheduler } from './modules/meta-ads/scheduler';
 import { metaAdsRouter } from './routes/meta-ads';
@@ -117,6 +118,7 @@ server.listen(port, '0.0.0.0', () => {
 });
 
 startAutopilotScheduler();
+startTrackingDeliveryCheck();
 startMetaAdsScheduler();
 
 startMarketplaceSync();

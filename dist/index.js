@@ -25,6 +25,7 @@ const autopilot_1 = require("./routes/autopilot");
 const receipts_1 = require("./routes/receipts");
 const shipping_1 = require("./routes/shipping");
 const scheduler_1 = require("./modules/autopilot/scheduler");
+const tracking_delivery_1 = require("./modules/converra/tracking-delivery");
 const staff_phones_1 = require("./routes/staff-phones");
 const scheduler_2 = require("./modules/meta-ads/scheduler");
 const meta_ads_1 = require("./routes/meta-ads");
@@ -108,6 +109,7 @@ server.listen(port, '0.0.0.0', () => {
     console.log(`🚀 Server running on http://0.0.0.0:${port}`);
 });
 (0, scheduler_1.startAutopilotScheduler)();
+(0, tracking_delivery_1.startTrackingDeliveryCheck)();
 (0, scheduler_2.startMetaAdsScheduler)();
 (0, router_1.startMarketplaceSync)();
 (0, router_2.startWebsiteSync)();

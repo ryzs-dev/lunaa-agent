@@ -7,6 +7,7 @@ import {
   OrderType,
   UpdateLineItemsInput,
 } from './types';
+import { Brand } from './brands';
 import { supabase } from '../supabase';
 
 type OrderStatusSummary = Awaited<
@@ -45,6 +46,7 @@ class OrderService {
       tracking: options.tracking,
       location: options.location,
       source: options.source,
+      brand: options.brand,
       orderType: options.orderType ?? 'all',
     });
   }
@@ -113,6 +115,10 @@ class OrderService {
 
   async setGroupBuy(orderIds: UUID[], groupBuy: boolean) {
     return this.orderDatabase.setGroupBuy(orderIds, groupBuy);
+  }
+
+  async setBrand(orderIds: UUID[], brand: Brand) {
+    return this.orderDatabase.setBrand(orderIds, brand);
   }
 
   async updateLineItems(orderId: UUID, payload: UpdateLineItemsInput) {

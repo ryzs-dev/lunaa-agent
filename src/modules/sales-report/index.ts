@@ -27,6 +27,9 @@ type Counts = {
   mp_sales: number;
   orders: number;
   sales: number;
+  // CleanMe, another shop: shown beside Lunaa's figures and in none of them.
+  cleanme_orders: number;
+  cleanme_sales: number;
 };
 
 const KEYS: (keyof Counts)[] = [
@@ -50,6 +53,8 @@ const KEYS: (keyof Counts)[] = [
   'mp_sales',
   'orders',
   'sales',
+  'cleanme_orders',
+  'cleanme_sales',
 ];
 
 const div = (a: number, b: number) => (b ? a / b : null);
@@ -147,6 +152,7 @@ async function marketplaceOrders(until: string) {
       .in('source', ['shopee', 'lazada'])
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .lte('sales_day', until)
       .order('id')
       .range(from, from + 999);
@@ -266,6 +272,7 @@ export async function salesReport(month: string) {
   for (const k of KEYS) sum[k] = days.reduce((n, d) => n + d[k], 0);
   sum.ad_spend = round(sum.ad_spend)!;
   sum.sales = round(sum.sales)!;
+  sum.cleanme_sales = round(sum.cleanme_sales)!;
   const whole = monthRoas(sum, costs);
   const totals = { ...derive(sum), roas: whole.roas };
 
@@ -316,6 +323,8 @@ const COLUMNS: { label: string; value: (r: ReturnType<typeof derive>) => number 
   { label: 'Sales Amount', value: (r) => r.sales },
   { label: 'ROAS', value: (r) => r.roas },
   { label: 'AOV', value: (r) => r.aov },
+  { label: 'CleanMe Order (separate)', value: (r) => r.cleanme_orders },
+  { label: 'CleanMe Sales (RM, separate)', value: (r) => r.cleanme_sales },
 ];
 const PERCENT = new Set(['Repeat Order %', 'Conversion Rate']);
 const COUNT = new Set([
@@ -330,6 +339,7 @@ const COUNT = new Set([
   'Website Order',
   'Group Buy Order',
   'TOTAL ORDER',
+  'CleanMe Order (separate)',
 ]);
 
 // One sheet laid out like hers: the summary block on top, then a row a day.

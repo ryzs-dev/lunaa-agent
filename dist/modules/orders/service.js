@@ -29,6 +29,7 @@ class OrderService {
             tracking: options.tracking,
             location: options.location,
             source: options.source,
+            brand: options.brand,
             orderType: (_f = options.orderType) !== null && _f !== void 0 ? _f : 'all',
         });
     }
@@ -79,6 +80,9 @@ class OrderService {
     }
     async setGroupBuy(orderIds, groupBuy) {
         return this.orderDatabase.setGroupBuy(orderIds, groupBuy);
+    }
+    async setBrand(orderIds, brand) {
+        return this.orderDatabase.setBrand(orderIds, brand);
     }
     async updateLineItems(orderId, payload) {
         return this.orderDatabase.updateLineItems(orderId, payload);

@@ -62,7 +62,22 @@ class CustomerDatabase {
 
     const { data: customers, error, count } = await query;
     if (error) throw error;
-    return { customers, count };
+    return { customers: await this.withCleanMeOrders(customers ?? []), count };
+  }
+
+  // How many CleanMe orders each customer has: they are in none of the customer's Lunaa totals.
+  private async withCleanMeOrders<T extends { id: string }>(customers: T[]) {
+    if (!customers.length) return customers;
+    const { data, error } = await supabase
+      .from('orders')
+      .select('customer_id')
+      .eq('brand', 'cleanme')
+      .is('deleted_at', null)
+      .in('customer_id', customers.map((customer) => customer.id));
+    if (error) throw error;
+    const counts = new Map<string, number>();
+    for (const order of data ?? []) counts.set(order.customer_id, (counts.get(order.customer_id) ?? 0) + 1);
+    return customers.map((customer) => ({ ...customer, cleanme_orders: counts.get(customer.id) ?? 0 }));
   }
 
   async getCustomerSummary() {
@@ -110,6 +125,7 @@ class CustomerDatabase {
         created_at,
         deleted_at,
         shipment_description,
+        brand,
         order_items(quantity),
         order_tracking(status, tracking_number, courier)
       ),

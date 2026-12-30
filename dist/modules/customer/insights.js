@@ -62,6 +62,7 @@ async function getFollowUps(days, offset, limit) {
             .select('id, customer_id, order_number, order_date, shipment_description, created_at')
             .in('customer_id', ids)
             .is('deleted_at', null)
+            .eq('brand', 'lunaa')
             .order('order_date', { ascending: false });
         if (ordersError)
             throw ordersError;

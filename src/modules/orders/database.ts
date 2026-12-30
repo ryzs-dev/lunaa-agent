@@ -4,6 +4,7 @@ import {
   findCustomerIdsBySearch,
   sanitizeSearchTerm,
 } from '../shared/customer-search';
+import { Brand } from './brands';
 import { recalculateCustomerStats } from './customer-stats';
 import { generateOrderNumber } from './order-number';
 import { validateOrderItems } from './validate-items';
@@ -137,6 +138,7 @@ interface QueryParams {
   dateFrom?: Date;
   dateTo?: Date;
   source?: string;
+  brand?: Brand;
   orderType?: OrderType;
 }
 
@@ -153,6 +155,7 @@ class OrderDatabase {
     tracking,
     location,
     source,
+    brand,
     orderType,
   }: QueryParams) {
     const applyLocation =
@@ -224,6 +227,8 @@ class OrderDatabase {
       query = query.eq('source', source);
     }
 
+    if (brand) query = query.eq('brand', brand);
+
     if (orderType === 'customer' || orderType === 'distributor') {
       query = query.eq('is_distributor', orderType === 'distributor');
     }
@@ -246,6 +251,8 @@ class OrderDatabase {
     if (status === 'needs_shipment') {
       // Shopee and Lazada orders ship through the marketplace, not Parcel Daily.
       query = query.is('order_tracking', null).not('source', 'in', '(shopee,lazada)');
+      // CleanMe ships its own parcels, so its orders wait for nobody here unless asked for.
+      if (!brand) query = query.eq('brand', 'lunaa');
     } else if (statusValues) {
       query = query.in('order_tracking.status', statusValues);
     }
@@ -314,7 +321,8 @@ class OrderDatabase {
           .from('orders')
           .select('id, order_tracking(id)', { count: 'exact', head: true })
           .is('order_tracking', null)
-          .not('source', 'in', '(shopee,lazada)');
+          .not('source', 'in', '(shopee,lazada)')
+          .eq('brand', 'lunaa');
       } else if (group) {
         query = supabase
           .from('orders')
@@ -409,7 +417,10 @@ class OrderDatabase {
   }
 
   async upsertOrder(orderData: OrderInput) {
-    const validatedItems = validateOrderItems(orderData.order_items);
+    // CleanMe's packages are not products here: its orders carry what was bought as text.
+    const textOnly =
+      orderData.brand === 'cleanme' && !orderData.order_items?.length && Boolean(orderData.shipment_description?.trim());
+    const validatedItems = textOnly ? [] : validateOrderItems(orderData.order_items);
     const { order_items: _orderItems, ...order } = orderData;
     const orderNumber =
       (order as { order_number?: string }).order_number ??
@@ -461,15 +472,17 @@ class OrderDatabase {
     }));
 
     // 3️⃣ Upsert items — update quantity if same order_id + product_id exists
-    const { error: itemsError } = await supabase
-      .from('order_items')
-      .upsert(itemsToUpsert, {
-        onConflict: 'order_id,product_id', // tells Postgres what defines uniqueness
-        ignoreDuplicates: false, // ensure conflict triggers update
-      })
-      .select('*');
+    if (itemsToUpsert.length) {
+      const { error: itemsError } = await supabase
+        .from('order_items')
+        .upsert(itemsToUpsert, {
+          onConflict: 'order_id,product_id', // tells Postgres what defines uniqueness
+          ignoreDuplicates: false, // ensure conflict triggers update
+        })
+        .select('*');
 
-    if (itemsError) throw itemsError;
+      if (itemsError) throw itemsError;
+    }
 
     // 4️⃣ Fetch updated order with order items
     const { data: updatedOrder, error: fetchError } = await supabase
@@ -524,6 +537,19 @@ class OrderDatabase {
       .in('id', orderIds)
       .is('deleted_at', null)
       .select('id, order_number, is_group_buy');
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  // Says whose sales these orders are. The customer totals follow by the database trigger.
+  async setBrand(orderIds: UUID[], brand: Brand) {
+    if (!orderIds.length) return [];
+    const { data, error } = await supabase
+      .from('orders')
+      .update({ brand })
+      .in('id', orderIds)
+      .is('deleted_at', null)
+      .select('id, order_number, brand');
     if (error) throw error;
     return data ?? [];
   }

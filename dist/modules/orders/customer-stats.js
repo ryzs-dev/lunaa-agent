@@ -8,7 +8,8 @@ async function recalculateCustomerStats(customerId) {
         .from('orders')
         .select('total_amount, created_at, order_date')
         .eq('customer_id', customerId)
-        .is('deleted_at', null);
+        .is('deleted_at', null)
+        .eq('brand', 'lunaa');
     if (fetchError)
         throw fetchError;
     const activeOrders = orders !== null && orders !== void 0 ? orders : [];

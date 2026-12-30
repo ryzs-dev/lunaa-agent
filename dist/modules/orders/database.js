@@ -122,7 +122,7 @@ function toMalaysiaDate(date) {
         .slice(0, 10);
 }
 class OrderDatabase {
-    async getAllOrders({ limit, offset, search, sortBy, sortOrder, dateFrom, dateTo, status, tracking, location, source, orderType, }) {
+    async getAllOrders({ limit, offset, search, sortBy, sortOrder, dateFrom, dateTo, status, tracking, location, source, brand, orderType, }) {
         var _a;
         const applyLocation = location === 'east' || location === 'west';
         const statusValues = status && status !== 'all' && status !== 'needs_shipment'
@@ -185,6 +185,8 @@ class OrderDatabase {
         else if (source && source !== 'all') {
             query = query.eq('source', source);
         }
+        if (brand)
+            query = query.eq('brand', brand);
         if (orderType === 'customer' || orderType === 'distributor') {
             query = query.eq('is_distributor', orderType === 'distributor');
         }
@@ -205,6 +207,9 @@ class OrderDatabase {
         if (status === 'needs_shipment') {
             // Shopee and Lazada orders ship through the marketplace, not Parcel Daily.
             query = query.is('order_tracking', null).not('source', 'in', '(shopee,lazada)');
+            // CleanMe ships its own parcels, so its orders wait for nobody here unless asked for.
+            if (!brand)
+                query = query.eq('brand', 'lunaa');
         }
         else if (statusValues) {
             query = query.in('order_tracking.status', statusValues);
@@ -253,7 +258,8 @@ class OrderDatabase {
                     .from('orders')
                     .select('id, order_tracking(id)', { count: 'exact', head: true })
                     .is('order_tracking', null)
-                    .not('source', 'in', '(shopee,lazada)');
+                    .not('source', 'in', '(shopee,lazada)')
+                    .eq('brand', 'lunaa');
             }
             else if (group) {
                 query = supabase_1.supabase
@@ -328,11 +334,13 @@ class OrderDatabase {
         }) || null);
     }
     async upsertOrder(orderData) {
-        var _a, _b, _c, _d, _e, _f;
-        const validatedItems = (0, validate_items_1.validateOrderItems)(orderData.order_items);
+        var _a, _b, _c, _d, _e, _f, _g, _h;
+        // CleanMe's packages are not products here: its orders carry what was bought as text.
+        const textOnly = orderData.brand === 'cleanme' && !((_a = orderData.order_items) === null || _a === void 0 ? void 0 : _a.length) && Boolean((_b = orderData.shipment_description) === null || _b === void 0 ? void 0 : _b.trim());
+        const validatedItems = textOnly ? [] : (0, validate_items_1.validateOrderItems)(orderData.order_items);
         const { order_items: _orderItems } = orderData, order = __rest(orderData, ["order_items"]);
-        const orderNumber = (_a = order.order_number) !== null && _a !== void 0 ? _a : (await (0, order_number_1.generateOrderNumber)());
-        let shipmentDescription = (_b = order.shipment_description) === null || _b === void 0 ? void 0 : _b.trim();
+        const orderNumber = (_c = order.order_number) !== null && _c !== void 0 ? _c : (await (0, order_number_1.generateOrderNumber)());
+        let shipmentDescription = (_d = order.shipment_description) === null || _d === void 0 ? void 0 : _d.trim();
         if (!shipmentDescription) {
             const { data: products, error: productsError } = await supabase_1.supabase
                 .from('products')
@@ -342,7 +350,7 @@ class OrderDatabase {
                 throw productsError;
             shipmentDescription = shipmentDescriptionFor(validatedItems, new Map((products !== null && products !== void 0 ? products : []).map((p) => [p.id, p])));
         }
-        const orderPayload = Object.assign(Object.assign({}, order), { shipment_description: shipmentDescription || undefined, order_number: orderNumber, order_date: (_c = order.order_date) !== null && _c !== void 0 ? _c : new Date().toISOString(), status: (_d = order.status) !== null && _d !== void 0 ? _d : 'unpaid', currency: (_e = order.currency) !== null && _e !== void 0 ? _e : 'MYR', is_distributor: (_f = order.is_distributor) !== null && _f !== void 0 ? _f : (await distributorService.isDistributorCustomer(order.customer_id)) });
+        const orderPayload = Object.assign(Object.assign({}, order), { shipment_description: shipmentDescription || undefined, order_number: orderNumber, order_date: (_e = order.order_date) !== null && _e !== void 0 ? _e : new Date().toISOString(), status: (_f = order.status) !== null && _f !== void 0 ? _f : 'unpaid', currency: (_g = order.currency) !== null && _g !== void 0 ? _g : 'MYR', is_distributor: (_h = order.is_distributor) !== null && _h !== void 0 ? _h : (await distributorService.isDistributorCustomer(order.customer_id)) });
         // 1️⃣ Upsert the order itself
         const { data: upsertedOrder, error: orderError } = await supabase_1.supabase
             .from('orders')
@@ -355,15 +363,17 @@ class OrderDatabase {
         // 2️⃣ Prepare the order items with order_id
         const itemsToUpsert = validatedItems.map((item) => (Object.assign(Object.assign({}, item), { order_id: orderId })));
         // 3️⃣ Upsert items — update quantity if same order_id + product_id exists
-        const { error: itemsError } = await supabase_1.supabase
-            .from('order_items')
-            .upsert(itemsToUpsert, {
-            onConflict: 'order_id,product_id', // tells Postgres what defines uniqueness
-            ignoreDuplicates: false, // ensure conflict triggers update
-        })
-            .select('*');
-        if (itemsError)
-            throw itemsError;
+        if (itemsToUpsert.length) {
+            const { error: itemsError } = await supabase_1.supabase
+                .from('order_items')
+                .upsert(itemsToUpsert, {
+                onConflict: 'order_id,product_id', // tells Postgres what defines uniqueness
+                ignoreDuplicates: false, // ensure conflict triggers update
+            })
+                .select('*');
+            if (itemsError)
+                throw itemsError;
+        }
         // 4️⃣ Fetch updated order with order items
         const { data: updatedOrder, error: fetchError } = await supabase_1.supabase
             .from('orders')
@@ -413,6 +423,20 @@ class OrderDatabase {
             .in('id', orderIds)
             .is('deleted_at', null)
             .select('id, order_number, is_group_buy');
+        if (error)
+            throw error;
+        return data !== null && data !== void 0 ? data : [];
+    }
+    // Says whose sales these orders are. The customer totals follow by the database trigger.
+    async setBrand(orderIds, brand) {
+        if (!orderIds.length)
+            return [];
+        const { data, error } = await supabase_1.supabase
+            .from('orders')
+            .update({ brand })
+            .in('id', orderIds)
+            .is('deleted_at', null)
+            .select('id, order_number, brand');
         if (error)
             throw error;
         return data !== null && data !== void 0 ? data : [];

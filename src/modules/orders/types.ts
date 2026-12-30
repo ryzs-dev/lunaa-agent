@@ -1,4 +1,5 @@
 import { UUID } from 'crypto';
+import { Brand } from './brands';
 import { OrderChannel } from './channels';
 
 export interface OrderInput {
@@ -17,6 +18,8 @@ export interface OrderInput {
   is_distributor?: boolean;
   // Sold through an influencer's group buy: counted apart from chat sales in the reports.
   is_group_buy?: boolean;
+  // Whose sale it is; the database default is Lunaa.
+  brand?: Brand;
   created_by_phone?: string;
   // Where it was sold; the database default is WhatsApp.
   source?: OrderChannel;
@@ -50,5 +53,6 @@ export interface GetAllOrdersOptions {
   dateTo?: Date;
   location?: string;
   source?: string;
+  brand?: Brand;
   orderType?: OrderType;
 }

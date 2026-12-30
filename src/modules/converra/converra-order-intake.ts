@@ -5,11 +5,14 @@ import OrderService from '../orders/service';
 import { GoogleSheetService } from '../google/service';
 import { shipmentDescriptionFor } from '../orders/database';
 import { CHAT_CHANNELS, OrderChannel } from '../orders/channels';
+import { brandOfPage } from '../orders/brands';
 import { findPostcode } from 'malaysia-postcodes';
 
 // An order staff logged in Converra (Log a sale, on WhatsApp, Messenger or Instagram).
 // A Converra flow posts it here; from then on it is an ordinary CRM order: it gets
 // its sheet row, Autopilot books the parcel and the tracking message goes out as usual.
+// A sale from CleanMe's Page is kept apart: marked CleanMe, items as text, no Lunaa sheet row and
+// no automatic parcel booking.
 
 type Product = { id: string; code: string | null; name: string | null };
 export type IncomingItem = { name: string; quantity: number };
@@ -112,6 +115,11 @@ export function matchItems(items: IncomingItem[], products: Product[]) {
   };
 }
 
+/** What was bought, as staff typed it, for a shop whose packages are not products in this CRM. */
+export function itemsAsText(items: IncomingItem[]): string {
+  return items.map((item) => (item.quantity > 1 ? `${item.quantity} x ${item.name}` : item.name)).join(', ');
+}
+
 /** Postcode, city and state from an address as the customer wrote it. */
 export function locateAddress(addressText: string) {
   const flat = addressText.replace(/\s*\n\s*/g, ', ').replace(/\s+/g, ' ').trim();
@@ -159,6 +167,8 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
   const amount = Number(String(body.amount ?? '').replace(/[^0-9.]/g, ''));
   const payment = body.payment === 'cod' ? 'cod' : 'paid';
   const incoming = readItems(body.items);
+  const brand = brandOfPage(body.page);
+  const cleanme = brand === 'cleanme';
 
   if (!phone) return fail("The order has no phone number. Add the customer's phone and log the sale again.");
   if (!addressText) return fail('The order has no delivery address. Add the address and log the sale again.');
@@ -166,7 +176,9 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
 
   const { data: products, error: productsError } = await supabase.from('products').select('id, code, name');
   if (productsError) throw productsError;
-  const matched = matchItems(incoming, (products ?? []) as Product[]);
+  const matched = cleanme
+    ? { items: [], unknown: [], extras: [] }
+    : matchItems(incoming, (products ?? []) as Product[]);
   if (matched.unknown.length) {
     const codes = (products ?? []).map((p: Product) => p.code).filter(Boolean).join(', ');
     return fail(`Not a product in the CRM: ${matched.unknown.join(', ')}. Use a product name or code (${codes}).`);
@@ -185,7 +197,8 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
           name,
           phone,
           address: locateAddress(addressText),
-          items: matched.items,
+          brand,
+          items: cleanme ? itemsAsText(incoming) : matched.items,
           amount: Number.isFinite(amount) ? amount : 0,
           payment,
         },
@@ -196,11 +209,13 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
   const customer = await customerService.createCustomer({ name: name || undefined, phone_number: phone } as never);
   const orderDate = todayInMalaysia();
   const totalAmount = Number.isFinite(amount) ? amount : 0;
-  const shipmentDescription = shipmentDescriptionFor(
-    matched.items,
-    new Map((products ?? []).map((p: Product) => [p.id, p])),
-    matched.extras.join('')
-  );
+  const shipmentDescription = cleanme
+    ? itemsAsText(incoming)
+    : shipmentDescriptionFor(
+        matched.items,
+        new Map((products ?? []).map((p: Product) => [p.id, p])),
+        matched.extras.join('')
+      );
 
   // The very same sale sent again (a retry from Converra).
   const saleId = text(body.sale_id, 64);
@@ -251,8 +266,14 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
     ...(payment === 'cod' ? { payment_method: 'COD' } : {}),
     remark,
     source: channel,
+    ...(cleanme ? { brand, is_distributor: false } : {}),
     ...(externalRef ? { external_ref: externalRef } : {}),
   } as never);
+
+  if (cleanme) {
+    console.log('[converra] CleanMe order from Converra saved:', { order: order?.order_number, channel, sale: saleId });
+    return { status: 200, body: { success: true, order_id: order?.id, order_number: order?.order_number } };
+  }
 
   // The order sheet staff work from, written the same way as an order from the WhatsApp order line.
   let warning: string | undefined;

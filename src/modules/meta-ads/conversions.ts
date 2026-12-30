@@ -80,6 +80,8 @@ export async function sendPendingConversions() {
       'id, customer_id, created_at, total_amount, currency, order_number, source, is_distributor, customers(phone_number), addresses(city, state, postcode, country), order_items(product_id, quantity, products(code))'
     )
     .is('deleted_at', null)
+    // CleanMe's sales are reported by Converra, never to Lunaa's dataset.
+    .eq('brand', 'lunaa')
     .gte('created_at', since)
     .order('created_at')
     .limit(1000);

@@ -130,6 +130,7 @@ async function fetchOrders(b: ReturnType<typeof bounds>) {
       )
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .gte('sales_day', b.firstDay)
       .lte('sales_day', b.lastDay)
       .order('sales_day')
@@ -198,6 +199,7 @@ async function newCustomerRows(orders: any[], start: string) {
       .in('customer_id', ids.slice(i, i + 200))
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .lt('sales_day', start);
     if (error) throw error;
     for (const r of data ?? []) returning.add(r.customer_id);
@@ -230,6 +232,7 @@ async function returningRows(orders: any[], start: string) {
       .in('customer_id', ids.slice(i, i + 200))
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .lt('sales_day', start)
       .limit(10000);
     if (error) throw error;

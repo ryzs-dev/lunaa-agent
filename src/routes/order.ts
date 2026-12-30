@@ -8,6 +8,7 @@ import { announceOrderToConverra } from '../modules/converra/converra-order-even
 import { ParcelDailyService } from '../modules/parcel-daily/service';
 import { bookShipment } from '../modules/shipping/rules';
 import { OrderValidationError } from '../modules/orders/database';
+import { isBrand } from '../modules/orders/brands';
 
 export const orderRouter = express.Router();
 
@@ -50,6 +51,7 @@ orderRouter.get('/', async (req, res) => {
       dateFrom: dateFrom ? new Date(dateFrom as string) : undefined,
       dateTo: dateTo ? new Date(dateTo as string) : undefined,
       source: req.query.source as string | undefined,
+      brand: isBrand(req.query.brand) ? req.query.brand : undefined,
       orderType: req.query.order_type as OrderType | undefined,
     });
 
@@ -254,6 +256,23 @@ orderRouter.post('/group-buy', async (req, res) => {
     res.json({ success: true, updated: orders.length, orders });
   } catch (error) {
     console.error('Error changing group buy:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/orders/brand { ids, brand } - say whose sales these orders are: 'lunaa' or 'cleanme'
+orderRouter.post('/brand', async (req, res) => {
+  const { ids, brand } = req.body ?? {};
+  const validIds =
+    Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id));
+  if (!validIds || !isBrand(brand)) {
+    return res.status(400).json({ error: 'ids and brand are required' });
+  }
+  try {
+    const orders = await orderService.setBrand(ids, brand);
+    res.json({ success: true, updated: orders.length, orders });
+  } catch (error) {
+    console.error('Error changing the shop of orders:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

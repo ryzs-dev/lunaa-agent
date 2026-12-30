@@ -20,6 +20,7 @@ export async function monthOrdersCsv(month: string) {
       )
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .gte('sales_day', `${month}-01`)
       .lt('sales_day', `${nextMonth}-01`)
       .order('order_date')

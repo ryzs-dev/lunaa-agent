@@ -68,6 +68,8 @@ const KEYS = [
     'mp_sales',
     'orders',
     'sales',
+    'cleanme_orders',
+    'cleanme_sales',
 ];
 const div = (a, b) => (b ? a / b : null);
 const round = (n, places = 2) => (n == null ? null : Math.round(n * 10 ** places) / 10 ** places);
@@ -141,6 +143,7 @@ async function marketplaceOrders(until) {
             .in('source', ['shopee', 'lazada'])
             .is('deleted_at', null)
             .or('is_distributor.is.null,is_distributor.eq.false')
+            .eq('brand', 'lunaa')
             .lte('sales_day', until)
             .order('id')
             .range(from, from + 999);
@@ -267,6 +270,7 @@ async function salesReport(month) {
         sum[k] = days.reduce((n, d) => n + d[k], 0);
     sum.ad_spend = round(sum.ad_spend);
     sum.sales = round(sum.sales);
+    sum.cleanme_sales = round(sum.cleanme_sales);
     const whole = monthRoas(sum, costs);
     const totals = Object.assign(Object.assign({}, derive(sum)), { roas: whole.roas });
     // What's left to reach the target, and per remaining day (today counts).
@@ -312,6 +316,8 @@ const COLUMNS = [
     { label: 'Sales Amount', value: (r) => r.sales },
     { label: 'ROAS', value: (r) => r.roas },
     { label: 'AOV', value: (r) => r.aov },
+    { label: 'CleanMe Order (separate)', value: (r) => r.cleanme_orders },
+    { label: 'CleanMe Sales (RM, separate)', value: (r) => r.cleanme_sales },
 ];
 const PERCENT = new Set(['Repeat Order %', 'Conversion Rate']);
 const COUNT = new Set([
@@ -326,6 +332,7 @@ const COUNT = new Set([
     'Website Order',
     'Group Buy Order',
     'TOTAL ORDER',
+    'CleanMe Order (separate)',
 ]);
 // One sheet laid out like hers: the summary block on top, then a row a day.
 function reportXlsx(r) {

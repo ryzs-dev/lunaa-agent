@@ -73,6 +73,7 @@ export async function getRepeatOrderValue(
     .select('id, customer_id, total_amount, created_at')
     .is('deleted_at', null)
     .or('is_distributor.is.null,is_distributor.eq.false')
+    .eq('brand', 'lunaa')
     .gte('sales_day', malaysiaDay(start));
 
   if (end) {
@@ -96,6 +97,7 @@ export async function getRepeatOrderValue(
       .select('customer_id')
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .lt('sales_day', malaysiaDay(start))
       .in('customer_id', chunk);
 
@@ -164,6 +166,7 @@ export async function getChannelTotals(start: Date, end: Date): Promise<ChannelT
       .select('source, total_amount')
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
+      .eq('brand', 'lunaa')
       .gte('sales_day', malaysiaDay(start))
       .lt('sales_day', malaysiaDay(end))
       .order('id')
@@ -198,6 +201,16 @@ class StatsDatabase {
 
     if (customerError) throw customerError;
 
+    // People who only ever bought from CleanMe are not Lunaa customers.
+    const { count: otherShopOnly, error: otherShopError } = await supabase
+      .from('customers')
+      .select('id, orders!inner(id)', { count: 'exact', head: true })
+      .eq('total_purchase_count', 0)
+      .eq('orders.brand', 'cleanme')
+      .is('orders.deleted_at', null);
+
+    if (otherShopError) throw otherShopError;
+
     const { data: statsData, error: statsError } = await supabase.rpc(
       'get_dashboard_stats',
       { month_start: monthStart }
@@ -231,7 +244,7 @@ class StatsDatabase {
       repeatOrderValue,
       channels,
       stats: {
-        total_customers,
+        total_customers: (total_customers ?? 0) - (otherShopOnly ?? 0),
         total_orders: statsRow.total_orders ?? 0,
         total_revenue: statsRow.total_revenue ?? 0,
         average_order_value: statsRow.average_order_value ?? 0,

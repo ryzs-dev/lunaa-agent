@@ -6,7 +6,8 @@ export async function recalculateCustomerStats(customerId: UUID): Promise<void> 
     .from('orders')
     .select('total_amount, created_at, order_date')
     .eq('customer_id', customerId)
-    .is('deleted_at', null);
+    .is('deleted_at', null)
+    .eq('brand', 'lunaa');
 
   if (fetchError) throw fetchError;
 

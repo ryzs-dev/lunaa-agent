@@ -35,7 +35,25 @@ class CustomerDatabase {
         const { data: customers, error, count } = await query;
         if (error)
             throw error;
-        return { customers, count };
+        return { customers: await this.withCleanMeOrders(customers !== null && customers !== void 0 ? customers : []), count };
+    }
+    // How many CleanMe orders each customer has: they are in none of the customer's Lunaa totals.
+    async withCleanMeOrders(customers) {
+        var _a;
+        if (!customers.length)
+            return customers;
+        const { data, error } = await supabase_1.supabase
+            .from('orders')
+            .select('customer_id')
+            .eq('brand', 'cleanme')
+            .is('deleted_at', null)
+            .in('customer_id', customers.map((customer) => customer.id));
+        if (error)
+            throw error;
+        const counts = new Map();
+        for (const order of data !== null && data !== void 0 ? data : [])
+            counts.set(order.customer_id, ((_a = counts.get(order.customer_id)) !== null && _a !== void 0 ? _a : 0) + 1);
+        return customers.map((customer) => { var _a; return (Object.assign(Object.assign({}, customer), { cleanme_orders: (_a = counts.get(customer.id)) !== null && _a !== void 0 ? _a : 0 })); });
     }
     async getCustomerSummary() {
         const countWhere = async (repeatCustomer) => {
@@ -80,6 +98,7 @@ class CustomerDatabase {
         created_at,
         deleted_at,
         shipment_description,
+        brand,
         order_items(quantity),
         order_tracking(status, tracking_number, courier)
       ),

@@ -148,13 +148,14 @@ class AutopilotDatabase {
             throw error;
         return (count !== null && count !== void 0 ? count : 0) > 0;
     }
-    // Recent, non-marketplace orders with no shipment yet.
+    // Recent, non-marketplace Lunaa orders with no shipment yet. CleanMe ships its own parcels.
     async shipCandidates(lookbackDays) {
         const { data, error } = await supabase_1.supabase
             .from('orders')
             .select('id, order_number, total_amount, payment_method, shipment_description, source, is_distributor, autopilot_hold, created_at, customers(name, email, phone_number), addresses(full_address, city, postcode, state, country), order_tracking(id, tracking_number)')
             .is('deleted_at', null)
             .not('source', 'in', '(shopee,lazada)')
+            .eq('brand', 'lunaa')
             .gte('created_at', sinceDays(lookbackDays))
             .order('created_at', { ascending: true })
             .limit(1000);

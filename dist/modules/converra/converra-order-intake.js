@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.readItems = readItems;
 exports.matchItems = matchItems;
+exports.itemsAsText = itemsAsText;
 exports.locateAddress = locateAddress;
 exports.orderFromConverra = orderFromConverra;
 const supabase_1 = require("../supabase");
@@ -14,6 +15,7 @@ const service_3 = __importDefault(require("../orders/service"));
 const service_4 = require("../google/service");
 const database_1 = require("../orders/database");
 const channels_1 = require("../orders/channels");
+const brands_1 = require("../orders/brands");
 const malaysia_postcodes_1 = require("malaysia-postcodes");
 const customerService = new service_1.default();
 const addressService = new service_2.default();
@@ -98,6 +100,10 @@ function matchItems(items, products) {
         extras,
     };
 }
+/** What was bought, as staff typed it, for a shop whose packages are not products in this CRM. */
+function itemsAsText(items) {
+    return items.map((item) => (item.quantity > 1 ? `${item.quantity} x ${item.name}` : item.name)).join(', ');
+}
 /** Postcode, city and state from an address as the customer wrote it. */
 function locateAddress(addressText) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
@@ -139,6 +145,8 @@ async function orderFromConverra(raw) {
     const amount = Number(String((_a = body.amount) !== null && _a !== void 0 ? _a : '').replace(/[^0-9.]/g, ''));
     const payment = body.payment === 'cod' ? 'cod' : 'paid';
     const incoming = readItems(body.items);
+    const brand = (0, brands_1.brandOfPage)(body.page);
+    const cleanme = brand === 'cleanme';
     if (!phone)
         return fail("The order has no phone number. Add the customer's phone and log the sale again.");
     if (!addressText)
@@ -148,7 +156,9 @@ async function orderFromConverra(raw) {
     const { data: products, error: productsError } = await supabase_1.supabase.from('products').select('id, code, name');
     if (productsError)
         throw productsError;
-    const matched = matchItems(incoming, (products !== null && products !== void 0 ? products : []));
+    const matched = cleanme
+        ? { items: [], unknown: [], extras: [] }
+        : matchItems(incoming, (products !== null && products !== void 0 ? products : []));
     if (matched.unknown.length) {
         const codes = (products !== null && products !== void 0 ? products : []).map((p) => p.code).filter(Boolean).join(', ');
         return fail(`Not a product in the CRM: ${matched.unknown.join(', ')}. Use a product name or code (${codes}).`);
@@ -166,7 +176,8 @@ async function orderFromConverra(raw) {
                     name,
                     phone,
                     address: locateAddress(addressText),
-                    items: matched.items,
+                    brand,
+                    items: cleanme ? itemsAsText(incoming) : matched.items,
                     amount: Number.isFinite(amount) ? amount : 0,
                     payment,
                 },
@@ -176,7 +187,9 @@ async function orderFromConverra(raw) {
     const customer = await customerService.createCustomer({ name: name || undefined, phone_number: phone });
     const orderDate = todayInMalaysia();
     const totalAmount = Number.isFinite(amount) ? amount : 0;
-    const shipmentDescription = (0, database_1.shipmentDescriptionFor)(matched.items, new Map((products !== null && products !== void 0 ? products : []).map((p) => [p.id, p])), matched.extras.join(''));
+    const shipmentDescription = cleanme
+        ? itemsAsText(incoming)
+        : (0, database_1.shipmentDescriptionFor)(matched.items, new Map((products !== null && products !== void 0 ? products : []).map((p) => [p.id, p])), matched.extras.join(''));
     // The very same sale sent again (a retry from Converra).
     const saleId = text(body.sale_id, 64);
     const externalRef = saleId ? `converra:${saleId}` : null;
@@ -212,7 +225,11 @@ async function orderFromConverra(raw) {
     const addressFields = locateAddress(addressText);
     const address = await addressService.createAddress(Object.assign({ customer_id: customer.id }, addressFields));
     const remark = text(body.note, 500) || undefined;
-    const order = await orderService.createOrder(Object.assign(Object.assign(Object.assign({ customer_id: customer.id, address_id: address.id, order_date: orderDate, total_amount: totalAmount, order_items: matched.items, shipment_description: shipmentDescription }, (payment === 'cod' ? { payment_method: 'COD' } : {})), { remark, source: channel }), (externalRef ? { external_ref: externalRef } : {})));
+    const order = await orderService.createOrder(Object.assign(Object.assign(Object.assign(Object.assign({ customer_id: customer.id, address_id: address.id, order_date: orderDate, total_amount: totalAmount, order_items: matched.items, shipment_description: shipmentDescription }, (payment === 'cod' ? { payment_method: 'COD' } : {})), { remark, source: channel }), (cleanme ? { brand, is_distributor: false } : {})), (externalRef ? { external_ref: externalRef } : {})));
+    if (cleanme) {
+        console.log('[converra] CleanMe order from Converra saved:', { order: order === null || order === void 0 ? void 0 : order.order_number, channel, sale: saleId });
+        return { status: 200, body: { success: true, order_id: order === null || order === void 0 ? void 0 : order.id, order_number: order === null || order === void 0 ? void 0 : order.order_number } };
+    }
     // The order sheet staff work from, written the same way as an order from the WhatsApp order line.
     let warning;
     try {

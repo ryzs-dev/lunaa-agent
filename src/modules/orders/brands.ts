@@ -22,8 +22,8 @@ export const SALES_PAGES: SalesPage[] = [
   { id: 'efea24a0-7e26-4e9b-acb9-ecad92991289', name: 'LUNAA Official', channel: 'messenger', brand: 'lunaa' },
   { id: 'a9e36715-e1fc-487f-bb29-3edddfa25a92', name: 'CleanMe排油王', channel: 'messenger', brand: 'cleanme' },
   { id: '7ccd22ea-688d-4343-8923-fd401195ba2c', name: 'LUNAA', channel: 'instagram', brand: 'lunaa' },
-  { id: '3028f9cd-6f54-47cb-909a-dfa9aebc138a', name: 'Number …9901', channel: 'whatsapp', brand: 'lunaa' },
-  { id: '04cd3ced-d674-4e51-a52a-e150db91e517', name: 'Number …3592', channel: 'whatsapp', brand: 'lunaa' },
+  { id: '3028f9cd-6f54-47cb-909a-dfa9aebc138a', name: '+60 11-5869 9901', channel: 'whatsapp', brand: 'lunaa' },
+  { id: '04cd3ced-d674-4e51-a52a-e150db91e517', name: '+60 12-433 3592', channel: 'whatsapp', brand: 'lunaa' },
 ];
 
 const byId = new Map(SALES_PAGES.map((page) => [page.id, page]));

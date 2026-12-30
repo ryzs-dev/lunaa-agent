@@ -1,5 +1,6 @@
 import { supabase } from '../supabase';
 import { channelLabel } from '../orders/channels';
+import { pageName } from '../orders/brands';
 
 function csvCell(value: unknown) {
   const text = value == null ? '' : String(value);
@@ -16,7 +17,7 @@ export async function monthOrdersCsv(month: string) {
     const { data, error } = await supabase
       .from('orders')
       .select(
-        'order_date, order_number, source, total_amount, shipment_description, agent_name, buyer_name, customers(name, phone_number)'
+        'order_date, order_number, source, source_page, total_amount, shipment_description, agent_name, buyer_name, customers(name, phone_number)'
       )
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
@@ -31,7 +32,7 @@ export async function monthOrdersCsv(month: string) {
     if (!data || data.length < 1000) break;
   }
 
-  const header = ['Date', 'Order', 'Channel', 'Customer', 'Phone', 'Agent', 'Items', 'Total'];
+  const header = ['Date', 'Order', 'Channel', 'Page', 'Customer', 'Phone', 'Agent', 'Items', 'Total'];
   const lines = [header.join(',')];
   for (const row of rows) {
     const customer = row.customers;
@@ -40,6 +41,7 @@ export async function monthOrdersCsv(month: string) {
         String(row.order_date ?? '').slice(0, 10),
         row.order_number,
         channelLabel(row.source),
+        pageName(row.source_page) || '',
         customer?.name || row.buyer_name || '',
         customer?.phone_number || '',
         row.agent_name || '',

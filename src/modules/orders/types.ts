@@ -23,6 +23,8 @@ export interface OrderInput {
   created_by_phone?: string;
   // Where it was sold; the database default is WhatsApp.
   source?: OrderChannel;
+  // The Page or number it came in on (Converra's channel id).
+  source_page?: string;
 }
 
 export type OrderType = 'all' | 'customer' | 'distributor';

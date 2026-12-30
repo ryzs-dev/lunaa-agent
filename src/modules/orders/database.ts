@@ -4,7 +4,7 @@ import {
   findCustomerIdsBySearch,
   sanitizeSearchTerm,
 } from '../shared/customer-search';
-import { Brand } from './brands';
+import { Brand, pageName } from './brands';
 import { recalculateCustomerStats } from './customer-stats';
 import { generateOrderNumber } from './order-number';
 import { validateOrderItems } from './validate-items';
@@ -223,6 +223,8 @@ class OrderDatabase {
     // Group buy is a mark on the order, not a channel: those orders keep their own channel.
     if (source === 'group_buy') {
       query = query.eq('is_group_buy', true);
+    } else if (source?.startsWith('page:')) {
+      query = query.eq('source_page', source.slice('page:'.length));
     } else if (source && source !== 'all') {
       query = query.eq('source', source);
     }
@@ -298,6 +300,7 @@ class OrderDatabase {
 
         return {
           ...rest,
+          page_name: pageName(rest.source_page),
           order_tracking: trackingEntry ?? null,
         };
       }
@@ -369,7 +372,7 @@ class OrderDatabase {
       .is('deleted_at', null)
       .single();
     if (error) throw error;
-    return order;
+    return { ...order, page_name: pageName(order.source_page) };
   }
 
   async getOrdersByCustomerId(customerId: UUID) {

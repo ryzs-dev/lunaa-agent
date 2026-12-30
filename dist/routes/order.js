@@ -63,6 +63,10 @@ exports.orderRouter.get('/summary', async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+// GET /api/orders/pages - the Pages and numbers an order can come from
+exports.orderRouter.get('/pages', (_req, res) => {
+    res.json({ pages: brands_1.SALES_PAGES });
+});
 // GET /api/orders/:id - Get order by ID
 exports.orderRouter.get('/:id', async (req, res) => {
     const { id } = req.params;

@@ -26,7 +26,7 @@ jest.mock('../../google/service', () => ({ GoogleSheetService: class { createOrd
 jest.mock('../../orders/database', () => ({ shipmentDescriptionFor: () => '1b' }));
 
 import { itemsAsText, orderFromConverra } from '../converra-order-intake';
-import { brandOfPage } from '../../orders/brands';
+import { brandOfPage, pageName, readPageId } from '../../orders/brands';
 
 const CLEANME = 'a9e36715-e1fc-487f-bb29-3edddfa25a92';
 const LUNAA = 'eb26430e-a06f-4e3b-9532-f5e40e0298bb';
@@ -41,7 +41,7 @@ it('keeps a sale from the CleanMe Page as a CleanMe order, items as staff typed 
   const result = await orderFromConverra(sale(CLEANME, [{ name: '3送1', quantity: 1 }]));
   expect(result.status).toBe(200);
   expect(createOrder.mock.calls[0][0]).toMatchObject({
-    brand: 'cleanme', is_distributor: false, shipment_description: '3送1', order_items: [], total_amount: 380, external_ref: 'converra:s1',
+    source_page: CLEANME, brand: 'cleanme', is_distributor: false, shipment_description: '3送1', order_items: [], total_amount: 380, external_ref: 'converra:s1',
   });
   expect(writeSheet).not.toHaveBeenCalled();
 });
@@ -50,7 +50,7 @@ it('leaves a Lunaa sale as it was', async () => {
   const result = await orderFromConverra(sale(LUNAA, [{ name: 'b', quantity: 1 }]));
   expect(result.status).toBe(200);
   expect(createOrder.mock.calls[0][0]).not.toHaveProperty('brand');
-  expect(createOrder.mock.calls[0][0]).toMatchObject({ order_items: [{ product_id: 'p-b', quantity: 1 }] });
+  expect(createOrder.mock.calls[0][0]).toMatchObject({ source_page: LUNAA, order_items: [{ product_id: 'p-b', quantity: 1 }] });
   expect(writeSheet).toHaveBeenCalledTimes(1);
 });
 
@@ -62,6 +62,8 @@ it('still refuses a Lunaa sale whose items are not products', async () => {
 it('reads an unknown or missing Page as Lunaa', () => {
   for (const page of [undefined, '', '{{integration_id}}', LUNAA]) expect(brandOfPage(page)).toBe('lunaa');
   expect(brandOfPage(CLEANME)).toBe('cleanme');
+  expect(pageName(CLEANME)).toBe('CleanMe排油王');
+  expect(readPageId('{{integration_id}}')).toBeNull();
 });
 
 it('writes quantities above one', () => {

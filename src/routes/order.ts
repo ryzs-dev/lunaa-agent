@@ -8,7 +8,7 @@ import { announceOrderToConverra } from '../modules/converra/converra-order-even
 import { ParcelDailyService } from '../modules/parcel-daily/service';
 import { bookShipment } from '../modules/shipping/rules';
 import { OrderValidationError } from '../modules/orders/database';
-import { isBrand } from '../modules/orders/brands';
+import { isBrand, SALES_PAGES } from '../modules/orders/brands';
 
 export const orderRouter = express.Router();
 
@@ -78,6 +78,11 @@ orderRouter.get('/summary', async (req, res) => {
     console.error('Error fetching order summary:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// GET /api/orders/pages - the Pages and numbers an order can come from
+orderRouter.get('/pages', (_req, res) => {
+  res.json({ pages: SALES_PAGES });
 });
 
 // GET /api/orders/:id - Get order by ID

@@ -42,6 +42,7 @@ const XLSX = __importStar(require("xlsx"));
 const supabase_1 = require("../supabase");
 const meta_ads_1 = require("../../routes/meta-ads");
 const database_1 = __importDefault(require("./database"));
+const brands_1 = require("../orders/brands");
 const channels_1 = require("../orders/channels");
 const statsDb = new database_1.default();
 const customerMix = (firstDay, lastDay) => statsDb.getCustomerMix(firstDay, lastDay);
@@ -134,7 +135,7 @@ async function dailyRows(b) {
 async function fetchOrders(b) {
     return pageAll((from, to) => supabase_1.supabase
         .from('orders')
-        .select('id, customer_id, created_at, sales_day, order_number, source, is_distributor, total_amount, payment_method, status, agent_name, buyer_name, remark, shipment_description, customers(name, phone_number), addresses(full_address, postcode, city, state), order_items(quantity, products(name, price)), order_tracking(courier, tracking_number, status)')
+        .select('id, customer_id, created_at, sales_day, order_number, source, source_page, is_distributor, total_amount, payment_method, status, agent_name, buyer_name, remark, shipment_description, customers(name, phone_number), addresses(full_address, postcode, city, state), order_items(quantity, products(name, price)), order_tracking(courier, tracking_number, status)')
         .is('deleted_at', null)
         .or('is_distributor.is.null,is_distributor.eq.false')
         .eq('brand', 'lunaa')
@@ -152,7 +153,7 @@ function orderCell(o, column) {
         case 'date': return (_a = o.sales_day) !== null && _a !== void 0 ? _a : myt(o.created_at).slice(0, 10);
         case 'time': return myt(o.created_at).slice(11, 16);
         case 'order': return (_b = o.order_number) !== null && _b !== void 0 ? _b : '';
-        case 'channel': return (0, channels_1.channelLabel)(o.source);
+        case 'channel': return [(0, channels_1.channelLabel)(o.source), (0, brands_1.pageName)(o.source_page)].filter(Boolean).join(' · ');
         case 'type': return o.is_distributor ? 'Distributor' : 'Customer';
         case 'customer': return ((_c = o.customers) === null || _c === void 0 ? void 0 : _c.name) || o.buyer_name || '';
         case 'phone': return (_e = (_d = o.customers) === null || _d === void 0 ? void 0 : _d.phone_number) !== null && _e !== void 0 ? _e : '';

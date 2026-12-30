@@ -5,7 +5,7 @@ import OrderService from '../orders/service';
 import { GoogleSheetService } from '../google/service';
 import { shipmentDescriptionFor } from '../orders/database';
 import { CHAT_CHANNELS, OrderChannel } from '../orders/channels';
-import { brandOfPage } from '../orders/brands';
+import { brandOfPage, pageName, readPageId } from '../orders/brands';
 import { findPostcode } from 'malaysia-postcodes';
 
 // An order staff logged in Converra (Log a sale, on WhatsApp, Messenger or Instagram).
@@ -169,6 +169,7 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
   const incoming = readItems(body.items);
   const brand = brandOfPage(body.page);
   const cleanme = brand === 'cleanme';
+  const pageId = readPageId(body.page);
 
   if (!phone) return fail("The order has no phone number. Add the customer's phone and log the sale again.");
   if (!addressText) return fail('The order has no delivery address. Add the address and log the sale again.');
@@ -198,6 +199,7 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
           phone,
           address: locateAddress(addressText),
           brand,
+          page: pageName(pageId) ?? pageId,
           items: cleanme ? itemsAsText(incoming) : matched.items,
           amount: Number.isFinite(amount) ? amount : 0,
           payment,
@@ -266,6 +268,7 @@ export async function orderFromConverra(raw: unknown): Promise<OrderIntakeResult
     ...(payment === 'cod' ? { payment_method: 'COD' } : {}),
     remark,
     source: channel,
+    ...(pageId ? { source_page: pageId } : {}),
     ...(cleanme ? { brand, is_distributor: false } : {}),
     ...(externalRef ? { external_ref: externalRef } : {}),
   } as never);

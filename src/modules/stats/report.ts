@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import { supabase } from '../supabase';
 import { campaignTotals } from '../../routes/meta-ads';
 import StatsDatabase from './database';
+import { pageName } from '../orders/brands';
 import { channelLabel } from '../orders/channels';
 
 const statsDb = new StatsDatabase();
@@ -126,7 +127,7 @@ async function fetchOrders(b: ReturnType<typeof bounds>) {
     supabase
       .from('orders')
       .select(
-        'id, customer_id, created_at, sales_day, order_number, source, is_distributor, total_amount, payment_method, status, agent_name, buyer_name, remark, shipment_description, customers(name, phone_number), addresses(full_address, postcode, city, state), order_items(quantity, products(name, price)), order_tracking(courier, tracking_number, status)'
+        'id, customer_id, created_at, sales_day, order_number, source, source_page, is_distributor, total_amount, payment_method, status, agent_name, buyer_name, remark, shipment_description, customers(name, phone_number), addresses(full_address, postcode, city, state), order_items(quantity, products(name, price)), order_tracking(courier, tracking_number, status)'
       )
       .is('deleted_at', null)
       .or('is_distributor.is.null,is_distributor.eq.false')
@@ -146,7 +147,7 @@ function orderCell(o: any, column: OrderColumn): string | number | null {
     case 'date': return o.sales_day ?? myt(o.created_at).slice(0, 10);
     case 'time': return myt(o.created_at).slice(11, 16);
     case 'order': return o.order_number ?? '';
-    case 'channel': return channelLabel(o.source);
+    case 'channel': return [channelLabel(o.source), pageName(o.source_page)].filter(Boolean).join(' · ');
     case 'type': return o.is_distributor ? 'Distributor' : 'Customer';
     case 'customer': return o.customers?.name || o.buyer_name || '';
     case 'phone': return o.customers?.phone_number ?? '';

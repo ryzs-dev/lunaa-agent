@@ -133,7 +133,7 @@ function todayInMalaysia() {
     return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 async function orderFromConverra(raw) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const body = (raw && typeof raw === 'object' ? raw : {});
     const fail = (error, status = 422) => ({ status, body: { success: false, error } });
     const channel = channels_1.CHAT_CHANNELS.includes(String(body.channel))
@@ -147,6 +147,7 @@ async function orderFromConverra(raw) {
     const incoming = readItems(body.items);
     const brand = (0, brands_1.brandOfPage)(body.page);
     const cleanme = brand === 'cleanme';
+    const pageId = (0, brands_1.readPageId)(body.page);
     if (!phone)
         return fail("The order has no phone number. Add the customer's phone and log the sale again.");
     if (!addressText)
@@ -177,6 +178,7 @@ async function orderFromConverra(raw) {
                     phone,
                     address: locateAddress(addressText),
                     brand,
+                    page: (_b = (0, brands_1.pageName)(pageId)) !== null && _b !== void 0 ? _b : pageId,
                     items: cleanme ? itemsAsText(incoming) : matched.items,
                     amount: Number.isFinite(amount) ? amount : 0,
                     payment,
@@ -225,7 +227,7 @@ async function orderFromConverra(raw) {
     const addressFields = locateAddress(addressText);
     const address = await addressService.createAddress(Object.assign({ customer_id: customer.id }, addressFields));
     const remark = text(body.note, 500) || undefined;
-    const order = await orderService.createOrder(Object.assign(Object.assign(Object.assign(Object.assign({ customer_id: customer.id, address_id: address.id, order_date: orderDate, total_amount: totalAmount, order_items: matched.items, shipment_description: shipmentDescription }, (payment === 'cod' ? { payment_method: 'COD' } : {})), { remark, source: channel }), (cleanme ? { brand, is_distributor: false } : {})), (externalRef ? { external_ref: externalRef } : {})));
+    const order = await orderService.createOrder(Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({ customer_id: customer.id, address_id: address.id, order_date: orderDate, total_amount: totalAmount, order_items: matched.items, shipment_description: shipmentDescription }, (payment === 'cod' ? { payment_method: 'COD' } : {})), { remark, source: channel }), (pageId ? { source_page: pageId } : {})), (cleanme ? { brand, is_distributor: false } : {})), (externalRef ? { external_ref: externalRef } : {})));
     if (cleanme) {
         console.log('[converra] CleanMe order from Converra saved:', { order: order === null || order === void 0 ? void 0 : order.order_number, channel, sale: saleId });
         return { status: 200, body: { success: true, order_id: order === null || order === void 0 ? void 0 : order.id, order_number: order === null || order === void 0 ? void 0 : order.order_number } };
@@ -235,7 +237,7 @@ async function orderFromConverra(raw) {
     try {
         sheetService = sheetService !== null && sheetService !== void 0 ? sheetService : new service_4.GoogleSheetService();
         const sheetResult = await sheetService.createOrder({
-            customer: { name: (_b = customer.name) !== null && _b !== void 0 ? _b : name, phone_number: (_c = customer.phone_number) !== null && _c !== void 0 ? _c : phone },
+            customer: { name: (_c = customer.name) !== null && _c !== void 0 ? _c : name, phone_number: (_d = customer.phone_number) !== null && _d !== void 0 ? _d : phone },
             order: Object.assign({ order_date: orderDate, order_items: matched.items.map((item) => (Object.assign({}, item))), shipment_description: shipmentDescription, total_amount: totalAmount }, (payment === 'cod' ? { payment_method: 'COD' } : {})),
             address: addressFields,
             remark,

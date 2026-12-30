@@ -18,6 +18,7 @@ exports.OrderValidationError = exports.ORDER_STATUS_GROUPS = void 0;
 exports.shipmentDescriptionFor = shipmentDescriptionFor;
 const supabase_1 = require("../supabase");
 const customer_search_1 = require("../shared/customer-search");
+const brands_1 = require("./brands");
 const customer_stats_1 = require("./customer-stats");
 const order_number_1 = require("./order-number");
 const validate_items_1 = require("./validate-items");
@@ -182,6 +183,9 @@ class OrderDatabase {
         if (source === 'group_buy') {
             query = query.eq('is_group_buy', true);
         }
+        else if (source === null || source === void 0 ? void 0 : source.startsWith('page:')) {
+            query = query.eq('source_page', source.slice('page:'.length));
+        }
         else if (source && source !== 'all') {
             query = query.eq('source', source);
         }
@@ -239,7 +243,7 @@ class OrderDatabase {
             const trackingEntry = Array.isArray(orderTracking)
                 ? orderTracking[orderTracking.length - 1]
                 : orderTracking;
-            return Object.assign(Object.assign({}, rest), { order_tracking: trackingEntry !== null && trackingEntry !== void 0 ? trackingEntry : null });
+            return Object.assign(Object.assign({}, rest), { page_name: (0, brands_1.pageName)(rest.source_page), order_tracking: trackingEntry !== null && trackingEntry !== void 0 ? trackingEntry : null });
         });
         return {
             orders,
@@ -300,7 +304,7 @@ class OrderDatabase {
             .single();
         if (error)
             throw error;
-        return order;
+        return Object.assign(Object.assign({}, order), { page_name: (0, brands_1.pageName)(order.source_page) });
     }
     async getOrdersByCustomerId(customerId) {
         const { data: orders, error } = await supabase_1.supabase
